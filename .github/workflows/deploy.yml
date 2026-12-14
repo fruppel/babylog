@@ -1,0 +1,244 @@
+name: CI & Deploy
+
+# One workflow so the deploy can depend on the checks. While the e2e job lived in its own file it
+# ran on pull requests only, and `deploy` needed nothing but the image build — so a push straight
+# to main, or a manual dispatch, deployed without the browser test ever running.
+
+on:
+  push:
+    branches: [main]
+    # Only on push, never on pull_request: a required check skipped by a path filter stays
+    # pending forever and blocks the PR from merging.
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+      - '.editorconfig'
+      - 'LICENSE'
+  pull_request:
+  workflow_dispatch:
+
+# Pull requests supersede themselves; runs on main must not, because cancelling one mid-deploy
+# leaves the server half-updated.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/fruppel/babylog
+
+jobs:
+  # No database service, deliberately: everything here is pure logic, and a test that reaches for
+  # Doctrine has to fail in this job rather than quietly start a container. The suite that needs one
+  # is `Functional tests`.
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo, pdo_mysql
+
+      - name: Install Composer dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run PHPUnit
+        working-directory: backend
+        run: php bin/phpunit --testsuite unit --colors=never
+
+  functional:
+    name: Functional tests
+    runs-on: ubuntu-latest
+
+    # Same major as production and as the dev stack: Doctrine emits engine-specific SQL, so a test
+    # that passes against another version has not tested the queries that will run.
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: babylog
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    # As root, unlike the dev stack: the test environment appends `_test` to the database name
+    # (dbname_suffix in config/packages/doctrine.yaml), and creating that second database is not
+    # something the application user is granted.
+    env:
+      DATABASE_URL: "mysql://root:password@127.0.0.1:3306/babylog?serverVersion=mariadb-11.4.0&charset=utf8mb4"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo, pdo_mysql
+
+      - name: Install Composer dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist
+
+      # --env=test on both, so the suffix applies and the suite finds the schema where it looks.
+      - name: Create and migrate the test database
+        working-directory: backend
+        run: |
+          php bin/console --env=test doctrine:database:create --if-not-exists
+          php bin/console --env=test doctrine:migrations:migrate --no-interaction
+
+      - name: Run PHPUnit
+        working-directory: backend
+        run: php bin/phpunit --testsuite functional --colors=never
+
+  build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build & push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/backend.prod.Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.IMAGE }}:main
+            ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Runs the production image rather than a stand-in: serving both SPAs, the /admin/ path and the
+  # split between static files and /api all live in docker/Caddyfile.prod. Anything else would be
+  # a different application, and a bundle that compiles can still render nothing at all.
+  e2e:
+    name: Production image e2e
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the production image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/backend.prod.Dockerfile
+          push: false
+          load: true
+          tags: babylog:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # A private network with the database reachable as `database`, the name production uses. A
+      # service container on the host would need a different DSN here than the one that ships.
+      - name: Start database and app
+        run: |
+          docker network create babylog-ci
+          docker run -d --name database --network babylog-ci \
+            -e MARIADB_ROOT_PASSWORD=password \
+            -e MARIADB_DATABASE=babylog \
+            --health-cmd 'healthcheck.sh --connect --innodb_initialized' \
+            --health-interval 5s --health-retries 20 \
+            mariadb:11.4
+          for i in $(seq 1 40); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' database)" = healthy ] && break
+            sleep 3
+          done
+          docker run -d --name app --network babylog-ci -p 8094:80 \
+            -e APP_ENV=prod \
+            -e APP_SECRET=e2e-only-not-a-real-secret \
+            -e DATABASE_URL="mysql://root:password@database:3306/babylog?serverVersion=mariadb-11.4.0&charset=utf8mb4" \
+            babylog:ci
+
+      # The migrations, not schema:create: this replays the whole chain against an empty database
+      # on every PR, which is the only thing that catches an ordering defect in it.
+      - name: Run migrations
+        run: docker exec app php bin/console doctrine:migrations:migrate --no-interaction
+
+      - name: Wait for the app to answer
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8094/api/health >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "app did not answer on /api/health" >&2
+          docker logs app
+          exit 1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install test dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run e2e tests
+        run: npm run test:e2e
+        env:
+          CI: true
+
+      - name: Container logs
+        if: failure()
+        run: docker logs app
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+
+  deploy:
+    needs: [unit, functional, build, e2e]
+    # Without the first condition a pull request would deploy to production. The second keeps main
+    # green until the server is set up: set the repository variable DEPLOY_ENABLED to `true` once
+    # fruppel-server has apps/babylog/ and the SERVER_* secrets exist (see docs/DEPLOYMENT.md).
+    if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # Never overlap: the script runs docker compose up against a live directory. Not
+    # cancel-in-progress — aborting a running deploy is worse than queuing behind it.
+    concurrency:
+      group: deploy-babylog
+      cancel-in-progress: false
+    steps:
+      # Invoke only — never add a step that installs this script. The server's sudoers rules
+      # whitelist it by path, so write access to the file is passwordless root. It is
+      # maintained in the fruppel-server repo and installed by hand.
+      - name: Run deploy on server
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script: sudo /usr/local/sbin/deploy-app.sh babylog main

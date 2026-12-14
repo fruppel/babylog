@@ -1,0 +1,33 @@
+{
+	# auto_https off because the host's reverse proxy terminates TLS; this serves plain
+	# HTTP on :80, published on loopback only.
+	frankenphp
+	auto_https off
+}
+
+:80 {
+	root * /app/public
+	encode zstd br gzip
+
+	# Admin SPA — built with base:/admin/, lives in public/admin/.
+	# Strip the /admin/ prefix so file_server resolves correctly.
+	@admin-root path /admin
+	redir @admin-root /admin/ 301
+
+	handle_path /admin/* {
+		root * /app/public/admin
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Symfony API — routed to the front controller (public/index.php).
+	handle /api/* {
+		php_server
+	}
+
+	# User-facing React SPA — serve built assets, fall back to index.html.
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}

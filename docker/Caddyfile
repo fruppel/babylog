@@ -1,0 +1,32 @@
+{
+	# Enable the FrankenPHP module and disable automatic HTTPS for local dev.
+	frankenphp
+	auto_https off
+}
+
+# Deliberately the same shape as Caddyfile.prod: the same three branches in the same order, so a
+# divergence between dev and production is a diff of two short files rather than a comparison of
+# two different tools. Only the leaves differ — here they proxy the Vite dev servers, there they
+# serve the built assets. It is also why dev needs no Traefik: FrankenPHP *is* Caddy.
+:80 {
+	root * /app/public
+	encode zstd br gzip
+
+	@admin-root path /admin
+	redir @admin-root /admin/ 301
+
+	# `handle`, not `handle_path`, and that is the opposite of production on purpose: Vite runs with
+	# base '/admin/' and expects to see the prefix, while the built assets live under public/admin/
+	# and are addressed without it, so production strips it.
+	handle /admin/* {
+		reverse_proxy frontend-admin:5174
+	}
+
+	handle /api/* {
+		php_server
+	}
+
+	handle {
+		reverse_proxy frontend:5173
+	}
+}

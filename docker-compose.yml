@@ -1,0 +1,80 @@
+# Babylog — local dev stack (container-native).
+#
+# One entry point, http://localhost:8094, split by path exactly as production does it:
+#   - /api/*    -> backend        (FrankenPHP / Symfony)
+#   - /admin/*  -> frontend-admin (Vite dev server, with HMR)
+#   - /*        -> frontend       (Vite dev server, with HMR)
+#
+# The routing lives in docker/Caddyfile, run by the backend container — FrankenPHP is Caddy, so no
+# separate proxy is needed, and /api is same-origin, so dev needs no CORS.
+#
+# 8094 and 3317, one above ferrum's 8093 and 3316, continuing one port per app so every stack on
+# this machine runs at once.
+services:
+  database:
+    image: mariadb:11.4
+    container_name: babylog-database
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE}
+      MARIADB_USER: ${MARIADB_USER}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+    ports:
+      - "3317:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      # Runs on first initialisation only; creates the _test database the functional suite needs.
+      - ./docker/mariadb-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./docker
+      dockerfile: backend.Dockerfile
+    container_name: babylog-backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: "mysql://${MARIADB_USER}:${MARIADB_PASSWORD}@database:3306/${MARIADB_DATABASE}?serverVersion=mariadb-11.4.0&charset=utf8mb4"
+      DEFAULT_URI: ${DEFAULT_URI:-http://localhost:8094}
+    # The only published HTTP port: this container routes to both frontends.
+    ports:
+      - "8094:80"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      database:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./docker
+      dockerfile: frontend.Dockerfile
+    container_name: babylog-frontend
+    restart: unless-stopped
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    # Reached only through the backend's Caddy, so no published port.
+    expose:
+      - "5173"
+
+  frontend-admin:
+    build:
+      context: ./docker
+      dockerfile: frontend-admin.Dockerfile
+    container_name: babylog-frontend-admin
+    restart: unless-stopped
+    volumes:
+      - ./frontend-admin:/app
+      - /app/node_modules
+    expose:
+      - "5174"
+
+volumes:
+  db_data:

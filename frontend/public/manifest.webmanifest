@@ -1,0 +1,10 @@
+{
+  "name": "Babylog",
+  "short_name": "Babylog",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3faf6",
+  "theme_color": "#10b981",
+  "lang": "de",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

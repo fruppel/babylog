@@ -1,0 +1,8 @@
+# Every pull request asks the repository owner for a review. This is the supported way to get that
+# since GitHub removed the `reviewers` option from dependabot.yml in August 2025 — without a file
+# here, Dependabot's pull requests arrive with no reviewer at all and are easy to miss.
+#
+# Do NOT enable "Require review from Code Owners" in branch protection. This repository has a single
+# owner, and GitHub never lets an author approve their own pull request, so every self-opened pull
+# request would become unmergeable. The review request works without that setting.
+* @fruppel

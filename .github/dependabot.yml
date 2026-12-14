@@ -1,0 +1,102 @@
+version: 2
+
+# Group minor/patch and security updates so the lock file is resolved once per batch rather
+# than once per PR — independently resolved lock files merge into a state nobody validated.
+# Majors stay ungrouped so they arrive alone, except for the lockstep groups below.
+#
+# Two npm projects: frontend/ and frontend-admin/ each have their own package.json.
+
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /frontend
+      - /frontend-admin
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # Lockstep groups must precede the catch-all: a dependency joins the FIRST group whose
+      # patterns match. The plugins peer-depend on the Vite major, so a Vite major on its own
+      # can never resolve — hence majors here.
+      vite:
+        applies-to: version-updates
+        patterns:
+          - vite
+          - '@vitejs/*'
+        update-types:
+          - major
+          - minor
+          - patch
+      # react and react-dom are version-locked to each other.
+      react:
+        applies-to: version-updates
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+        update-types:
+          - major
+          - minor
+          - patch
+      tailwind:
+        applies-to: version-updates
+        patterns:
+          - tailwindcss
+          - '@tailwindcss/*'
+        update-types:
+          - major
+          - minor
+          - patch
+      npm-minor-patch:
+        applies-to: version-updates
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+
+  - package-ecosystem: composer
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    # Back on. The mixed stack this guarded against needed two Symfony lines to exist at once —
+    # board-game-inventory had direct requirements on 7.4 while transitive components could reach
+    # 8.0. Both apps sit inside major 8 now and no installed package allows 9.x, so a resolver that
+    # cannot read the Flex policy has nowhere to drift to.
+    #
+    # This expires when Symfony 9 ships and the 8.x constraints gain |^9.0. The answer then is the
+    # 8.4 LTS, not enumerating every transitive package here.
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "symfony/*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      composer-minor-patch:
+        applies-to: version-updates
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+      composer-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+
+  # Keeps deploy.yml's SHA pins current — Dependabot preserves the format and bumps the SHA.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions-all:
+        patterns:
+          - '*'

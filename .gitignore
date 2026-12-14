@@ -1,0 +1,31 @@
+# Environment overrides
+.env.local
+.env.*.local
+
+# Backend (Symfony)
+/backend/vendor/
+/backend/var/
+/backend/.env.local
+/backend/.env.local.php
+/backend/public/bundles/
+
+# Frontend (Vite / React)
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+
+# Admin frontend
+/frontend-admin/node_modules/
+/frontend-admin/dist/
+/frontend-admin/.vite/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# E2E (root package)
+/node_modules/
+/test-results/
+/playwright-report/

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // Served at /admin/ in both dev and production — dev through the backend container's Caddy on
-// http://localhost:8094/admin/, production from public/admin/ inside the image.
+// http://localhost:8096/admin/, production from public/admin/ inside the image.
 //
 // base is therefore no longer conditional. It used to be '/' in dev because dev served this app on
 // its own hostname, which meant dev never exercised the prefix that production uses.
@@ -18,7 +18,7 @@ export default defineConfig({
     // websocket under the same prefix.
     hmr: {
       host: 'localhost',
-      clientPort: 8094,
+      clientPort: 8096,
     },
   },
 })

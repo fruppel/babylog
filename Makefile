@@ -13,7 +13,7 @@ help:
 	@echo "test          PHPUnit, both suites"
 	@echo "test-e2e      Playwright against the running dev stack"
 	@echo ""
-	@echo "App: http://localhost:8094   Admin: http://localhost:8094/admin/   MariaDB: localhost:3317"
+	@echo "App: http://localhost:8096   Admin: http://localhost:8096/admin/   MariaDB: localhost:3319"
 
 up:
 	docker compose up -d --build

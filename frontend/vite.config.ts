@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-// Served through the backend container's Caddy at http://localhost:8094, which also routes /api/*
+// Served through the backend container's Caddy at http://localhost:8096, which also routes /api/*
 // to Symfony — so no Vite proxy is needed here.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -14,7 +14,7 @@ export default defineConfig({
     // The HMR websocket is reached through Caddy on the published port, not on 5173.
     hmr: {
       host: 'localhost',
-      clientPort: 8094,
+      clientPort: 8096,
     },
   },
 })

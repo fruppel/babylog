@@ -15,9 +15,9 @@ make test
 
 | URL | |
 |-----|--|
-| http://localhost:8094 | App — registrieren, Baby anlegen, loslegen |
-| http://localhost:8094/admin/ | Admin — braucht `ROLE_ADMIN` |
-| localhost:3317 | MariaDB |
+| http://localhost:8096 | App — registrieren, Baby anlegen, loslegen |
+| http://localhost:8096/admin/ | Admin — braucht `ROLE_ADMIN` |
+| localhost:3319 | MariaDB |
 
 Ersten Admin anlegen: in der App registrieren, dann
 

@@ -12,7 +12,7 @@ export default defineConfig({
     use: {
         // No webServer on purpose: the workflow starts the production image, whose own Caddyfile
         // does the serving. Anything started here would be a different application.
-        baseURL: process.env.APP_E2E_URL ?? 'http://localhost:8094',
+        baseURL: process.env.APP_E2E_URL ?? 'http://localhost:8096',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },

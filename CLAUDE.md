@@ -23,7 +23,7 @@ make migrate && make migrate-test
 make help                        # every target
 ```
 
-**http://localhost:8094** (app) · **http://localhost:8094/admin/** (admin) · MariaDB on **3317** —
+**http://localhost:8096** (app) · **http://localhost:8096/admin/** (admin) · MariaDB on **3319** —
 one above ferrum's 8093 and 3316, continuing one port per app so every stack runs at once. One
 port, split by path by the backend container's Caddy (`docker/Caddyfile`): `/api/*` → Symfony,
 `/admin/*` → admin Vite, everything else → app Vite. Same-origin, so no CORS anywhere.
@@ -105,7 +105,7 @@ Gewicht (chart + list), Mehr (babies, caregivers, account). Without a baby every
 
 Arranged like culivo/ferrum: one image `ghcr.io/fruppel/babylog` from
 `docker/backend.prod.Dockerfile` (both SPAs built into `public/` and `public/admin/`,
-`docker/Caddyfile.prod`), host Caddy → `127.0.0.1:8094`, own MariaDB container. The compose file
+`docker/Caddyfile.prod`), host Caddy → `127.0.0.1:8096`, own MariaDB container. The compose file
 and deploy script live in fruppel-server (`apps/babylog/`, `deploy/deploy-app.sh`); CI only invokes
 `sudo /usr/local/sbin/deploy-app.sh babylog main`. **The deploy job only runs once the repository
 variable `DEPLOY_ENABLED` is `true`** — set it when the server side exists. See

@@ -4,7 +4,7 @@ Babylog deploys exactly like culivo and ferrum: one FrankenPHP image serving bot
 its own MariaDB container, the host's Caddy in front.
 
 ```
-browser → Cloudflare → Caddy on fruppel.de (TLS) → 127.0.0.1:8094 → babylog container
+browser → Cloudflare → Caddy on fruppel.de (TLS) → 127.0.0.1:8096 → babylog container
                                                       /api/*   → Symfony
                                                       /admin/* → admin SPA
                                                       /*       → app SPA
@@ -21,15 +21,18 @@ runs `e2e/smoke.spec.ts`). On main, `deploy` then SSHes in and runs
 
 ## First-time setup
 
-1. **fruppel-server**: add `apps/babylog/` modelled on `apps/culivo/` — compose file with the
-   `babylog` image (published on `127.0.0.1:8094:80`), a `babylog-database` MariaDB 11.4 on a
-   `babylog-internal` network, and allow `babylog` in `deploy/deploy-app.sh`'s argument check.
-2. **Server**: `/srv/www/babylog/` with `.env.local` from `.env.local.dist` (real `APP_SECRET`,
-   database passwords), the root password in `/etc/babylog/db.env`.
-3. **Host Caddy**: `babylog.fruppel.de { reverse_proxy 127.0.0.1:8094 }` with the Cloudflare
-   origin certificate, plus the DNS record in Cloudflare.
-4. **GitHub**: secrets `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` (optional `SERVER_PORT`);
-   then the repository variable `DEPLOY_ENABLED=true`. Make the four CI jobs required checks on
-   `main`.
-5. First deploy, then promote the first admin:
-   `docker compose -f /etc/babylog/docker-compose.prod.yml exec backend php bin/console app:user:promote you@example.com`
+The server side is set up by fruppel-server's `scripts/new-frankenphp-app.sh`, the same way as
+every other FrankenPHP app there:
+
+1. **fruppel-server**: commit `apps/babylog/docker-compose.prod.yml` (image `ghcr.io/fruppel/babylog`,
+   published on `127.0.0.1:8096:80`, a `babylog-database` MariaDB 11.4 on `babylog-internal`), the
+   `babylog.fruppel.de` Caddy block, and the `babylog` entries in the backup, restore-drill and
+   HTTP-check scripts. The installer refuses to run until those are committed.
+2. **DNS**: the `babylog.fruppel.de` record in Cloudflare, proxied.
+3. **Install**: `./scripts/new-frankenphp-app.sh babylog 8096 babylog.fruppel.de` from the
+   fruppel-server checkout. It creates `/srv/www/babylog/.env.local` and `/etc/babylog/db.env` with
+   generated secrets, installs the compose file and Caddy block, rehearses backup and restore, and
+   finally sets `DEPLOY_ENABLED` and the `SERVER_*` secrets on this repository.
+4. **First deploy**: re-run the latest workflow on `main`, then promote the first admin after
+   registering in the app:
+   `sudo docker compose -f /etc/babylog/docker-compose.prod.yml exec backend php bin/console app:user:promote you@example.com`

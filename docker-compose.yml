@@ -1,6 +1,6 @@
 # Babylog — local dev stack (container-native).
 #
-# One entry point, http://localhost:8094, split by path exactly as production does it:
+# One entry point, http://localhost:8096, split by path exactly as production does it:
 #   - /api/*    -> backend        (FrankenPHP / Symfony)
 #   - /admin/*  -> frontend-admin (Vite dev server, with HMR)
 #   - /*        -> frontend       (Vite dev server, with HMR)
@@ -8,7 +8,7 @@
 # The routing lives in docker/Caddyfile, run by the backend container — FrankenPHP is Caddy, so no
 # separate proxy is needed, and /api is same-origin, so dev needs no CORS.
 #
-# 8094 and 3317, one above ferrum's 8093 and 3316, continuing one port per app so every stack on
+# 8096 and 3319, one above ai-roadmap's 8095 and 3318, continuing one port per app so every stack on
 # this machine runs at once.
 services:
   database:
@@ -21,7 +21,7 @@ services:
       MARIADB_PASSWORD: ${MARIADB_PASSWORD}
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
     ports:
-      - "3317:3306"
+      - "3319:3306"
     volumes:
       - db_data:/var/lib/mysql
       # Runs on first initialisation only; creates the _test database the functional suite needs.
@@ -41,10 +41,10 @@ services:
     environment:
       APP_ENV: dev
       DATABASE_URL: "mysql://${MARIADB_USER}:${MARIADB_PASSWORD}@database:3306/${MARIADB_DATABASE}?serverVersion=mariadb-11.4.0&charset=utf8mb4"
-      DEFAULT_URI: ${DEFAULT_URI:-http://localhost:8094}
+      DEFAULT_URI: ${DEFAULT_URI:-http://localhost:8096}
     # The only published HTTP port: this container routes to both frontends.
     ports:
-      - "8094:80"
+      - "8096:80"
     volumes:
       - ./backend:/app
     depends_on:

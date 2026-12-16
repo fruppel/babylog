@@ -27,7 +27,8 @@ make console ARGS='app:user:promote du@example.com'
 
 ## Funktionen
 
-- **Login per E-Mail** mit Registrierung; Sitzung bleibt 30 Tage ab letzter Nutzung bestehen.
+- **Login per E-Mail** mit Registrierung; mit „Angemeldet bleiben“ ein Jahr ab letzter
+  Nutzung, sonst bis der Tab geschlossen wird; jedes Gerät meldet sich einzeln an und ab.
 - **Babys** anlegen, bearbeiten, löschen; **Partner als Bezugsperson hinzufügen** (per E-Mail eines
   bestehenden Kontos) — beide sehen und erfassen alles.
 - **Stillen**: Timer pro Brust (L/R tippen startet, wechselt, pausiert), Zurücksetzen, Stop,

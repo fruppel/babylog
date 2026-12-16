@@ -9,6 +9,7 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -19,8 +20,8 @@ export default function LoginPage() {
     setError(null)
     setLoading(true)
     try {
-      const data = await api.post<{ token: string; user: User }>('/auth/login', { email, password })
-      login(data.token, data.user)
+      const data = await api.post<{ token: string; user: User }>('/auth/login', { email, password, remember })
+      login(data.token, data.user, remember)
       navigate('/')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Anmeldung fehlgeschlagen.')
@@ -51,6 +52,15 @@ export default function LoginPage() {
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-slate-700">Passwort</span>
             <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="h-4 w-4 rounded accent-emerald-500"
+            />
+            Angemeldet bleiben
           </label>
           <button
             type="submit"

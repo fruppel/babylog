@@ -1,6 +1,14 @@
 const API_BASE = '/api'
 export const TOKEN_KEY = 'babylog_token'
 
+/**
+ * "Angemeldet bleiben" keeps the token in localStorage; without it, sessionStorage, which the browser
+ * drops with the tab. Whichever holds one is the session.
+ */
+export function storedItem(key: string): string | null {
+  return localStorage.getItem(key) ?? sessionStorage.getItem(key)
+}
+
 /** An answer other than 2xx, with the message the API wrote for people. */
 export class ApiError extends Error {
   readonly status: number
@@ -17,7 +25,7 @@ export class ApiError extends Error {
 export const UNAUTHORIZED_EVENT = 'babylog:unauthorized'
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const token = localStorage.getItem(TOKEN_KEY)
+  const token = storedItem(TOKEN_KEY)
   let res: Response
   try {
     res = await fetch(`${API_BASE}${path}`, {

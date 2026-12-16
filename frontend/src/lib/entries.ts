@@ -1,3 +1,6 @@
+import type { Baby } from '../api/types'
+import { todayDate } from './format'
+
 export const DIAPER_KINDS = [
   { label: 'Nass', wet: true, dirty: false, emoji: '💧' },
   { label: 'Voll', wet: false, dirty: true, emoji: '💩' },
@@ -23,4 +26,9 @@ export function parseGrams(input: string): number | null {
   if (/^\d{1,2}\.\d{3}$/.test(s)) return Number(s.replace('.', ''))
   if (/^\d+$/.test(s)) return Number(s)
   return null
+}
+
+/** Only once the baby's start day has come; without a start day, never. */
+export function vitaminDDue(baby: Baby): boolean {
+  return baby.vitaminDFrom !== null && baby.vitaminDFrom <= todayDate()
 }

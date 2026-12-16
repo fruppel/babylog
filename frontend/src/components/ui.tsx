@@ -22,7 +22,7 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
 }
 
 const tones = {
-  plain: 'bg-white ring-emerald-900/5',
+  plain: 'bg-surface ring-emerald-900/5',
   soft: 'bg-emerald-50 ring-emerald-100',
   accent: 'bg-emerald-500 text-white ring-emerald-500',
 }
@@ -49,7 +49,7 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base text-slate-800 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100 ${props.className ?? ''}`}
+      className={`w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-base text-slate-800 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100 ${props.className ?? ''}`}
     />
   )
 }
@@ -69,8 +69,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-slate-900/30 backdrop-blur-[1px]" onClick={onClose} />
-      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px]" onClick={onClose} />
+      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-800">{title}</h2>
           <button onClick={onClose} className="rounded-full p-2 text-slate-400 hover:bg-slate-100" aria-label="Schließen">
@@ -101,7 +101,7 @@ export function Segmented<T extends string>({
           type="button"
           onClick={() => onChange(o.value)}
           className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-            value === o.value ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500'
+            value === o.value ? 'bg-surface text-emerald-700 shadow-sm' : 'text-slate-500'
           }`}
         >
           {o.label}

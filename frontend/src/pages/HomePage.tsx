@@ -6,7 +6,8 @@ import { useBaby } from '../baby/BabyContext'
 import { BottleIcon, DiaperIcon, ScaleIcon } from '../components/Icons'
 import { Card, Spinner } from '../components/ui'
 import { ago, clock, day, kilograms, minutes, time, todayStartIso } from '../lib/format'
-import { diaperLabel } from '../lib/entries'
+import { diaperLabel, vitaminDDue } from '../lib/entries'
+import VitaminDCard from './VitaminDCard'
 
 function count(n: number) {
   return { value: String(n), unit: '' }
@@ -69,13 +70,13 @@ export default function HomePage() {
               <BottleIcon />
             </div>
             <div className="flex-1">
-              <p className={`text-xs font-bold uppercase tracking-wide ${running ? 'text-emerald-50' : 'text-slate-400'}`}>
+              <p className={`text-xs font-bold uppercase tracking-wide ${running ? 'text-white/80' : 'text-slate-400'}`}>
                 {running ? (running.activeSide ? 'Stillt gerade' : 'Stillen pausiert') : 'Mahlzeit'}
               </p>
               {running ? (
                 <>
                   <p className="tabular text-xl font-bold">{clock(runningSeconds)}</p>
-                  <p className="text-sm text-emerald-50">
+                  <p className="text-sm text-white/80">
                     {running.activeSide ? (running.activeSide === 'L' ? 'Links' : 'Rechts') : 'Pausiert'} · angefangen um {time(running.startedAt)}
                   </p>
                 </>
@@ -91,7 +92,7 @@ export default function HomePage() {
               )}
             </div>
             {running?.activeSide && (
-              <p className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-bold text-emerald-600">{running.activeSide}</p>
+              <p className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 text-xl font-bold text-white">{running.activeSide}</p>
             )}
             {!running && summary.nextSide && (
               <div className="text-center">
@@ -170,6 +171,11 @@ export default function HomePage() {
           <p className="mt-2 px-1 text-xs text-slate-500">
             davon {summary.diapers.wet} nass, {summary.diapers.dirty} voll
           </p>
+        )}
+        {vitaminDDue(summary.baby) && (
+          <div className="mt-3">
+            <VitaminDCard babyId={baby.id} dose={summary.vitaminD} onChanged={load} />
+          </div>
         )}
       </section>
     </div>

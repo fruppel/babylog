@@ -40,7 +40,7 @@ function SideButton({
         {side}
         {active && <span className="absolute inset-0 animate-ping rounded-full ring-2 ring-emerald-400 opacity-30" />}
         {suggested && (
-          <span className="absolute -top-2 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-600 shadow-sm ring-1 ring-emerald-100">
+          <span className="absolute -top-2 rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-600 shadow-sm ring-1 ring-emerald-100">
             Als Nächstes
           </span>
         )}

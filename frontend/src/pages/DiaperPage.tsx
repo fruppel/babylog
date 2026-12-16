@@ -143,7 +143,7 @@ function DiaperSheet({ diaper, onClose, onSaved }: { diaper: Diaper; onClose: ()
   }
 
   const toggle = (on: boolean, label: string, set: (v: boolean) => void) => (
-    <button type="button" onClick={() => set(!on)} aria-pressed={on} className={`flex-1 rounded-xl py-3 font-semibold ring-1 ${on ? 'bg-emerald-500 text-white ring-emerald-500' : 'bg-white text-slate-500 ring-slate-200'}`}>
+    <button type="button" onClick={() => set(!on)} aria-pressed={on} className={`flex-1 rounded-xl py-3 font-semibold ring-1 ${on ? 'bg-emerald-500 text-white ring-emerald-500' : 'bg-surface text-slate-500 ring-slate-200'}`}>
       {label}
     </button>
   )

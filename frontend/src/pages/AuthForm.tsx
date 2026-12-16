@@ -41,7 +41,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         <p className="mt-1 text-sm text-slate-500">Stillen, Windeln und Gewicht – für euch beide im Blick.</p>
       </div>
 
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-sm ring-1 ring-emerald-900/5">
+      <div className="w-full max-w-sm rounded-3xl bg-surface p-6 shadow-sm ring-1 ring-emerald-900/5">
         <h2 className="mb-4 text-lg font-bold text-slate-800">{register ? 'Konto erstellen' : 'Anmelden'}</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <ErrorNote message={error} />

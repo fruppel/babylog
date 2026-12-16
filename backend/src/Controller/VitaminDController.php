@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use App\Api\Input;
+use App\Api\Payload;
+use App\Entity\User;
+use App\Entity\VitaminDDose;
+use App\Repository\VitaminDDoseRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+
+/** Ticking off the daily vitamin D, and undoing a tick made by mistake. */
+final class VitaminDController extends ApiController
+{
+    public function __construct(
+        private readonly VitaminDDoseRepository $doses,
+        private readonly EntityManagerInterface $em,
+    ) {
+    }
+
+    /**
+     * `since` is the browser's local midnight: "today" is the parents' day, not UTC's. If a dose was
+     * already given since then — both parents tapping at once — the answer is 409 with that dose, so
+     * nobody gives a second one.
+     */
+    #[Route('/api/babies/{id}/vitamin-d', name: 'vitamin_d_give', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function give(#[CurrentUser] User $user, int $id, Request $request): JsonResponse
+    {
+        $baby = $this->babyOf($user, $id);
+        $now = $this->now();
+        $since = Input::of($request)->dateTime('since', 'Der Beginn des Tages', $now);
+
+        $given = $this->doses->givenSince($baby, $since);
+        if ($given !== null) {
+            return $this->json(['error' => 'Vitamin D wurde heute schon gegeben.', 'dose' => Payload::vitaminD($given)], Response::HTTP_CONFLICT);
+        }
+
+        $dose = new VitaminDDose($baby, $now, $user);
+        $this->em->persist($dose);
+        $this->em->flush();
+
+        return $this->json(Payload::vitaminD($dose), Response::HTTP_CREATED);
+    }
+
+    #[Route('/api/vitamin-d/{id}', name: 'vitamin_d_undo', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+    public function undo(#[CurrentUser] User $user, int $id): JsonResponse
+    {
+        $this->em->remove($this->entryOf($user, $this->doses->find($id), 'Eintrag'));
+        $this->em->flush();
+
+        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+    }
+}

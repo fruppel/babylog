@@ -10,6 +10,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Babylog" />
     <title>Babylog</title>
+    <script>
+      // Before the first paint, so a phone in the dark is not flashed with the light page while the
+      // app loads. src/lib/theme.ts does the same afterwards and keeps it in step.
+      ;(function () {
+        var choice = localStorage.getItem('babylog_theme')
+        var dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        if (dark) document.documentElement.classList.add('dark')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

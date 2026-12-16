@@ -11,6 +11,9 @@ export interface Baby {
   name: string
   birthDate: string
   sex: 'female' | 'male' | null
+  birthWeight: number | null
+  /** YYYY-MM-DD; null when vitamin D is not tracked. */
+  vitaminDFrom: string | null
   caregivers: { id: number; email: string }[]
 }
 
@@ -47,6 +50,12 @@ export interface Weight {
   createdBy: string | null
 }
 
+export interface VitaminDDose {
+  id: number
+  givenAt: string
+  createdBy: string | null
+}
+
 export interface Summary {
   baby: Baby
   runningFeeding: Feeding | null
@@ -55,6 +64,7 @@ export interface Summary {
   lastDiaper: Diaper | null
   lastWeight: Weight | null
   since: string
+  vitaminD: VitaminDDose | null
   feedings: { count: number; totalSeconds: number }
   diapers: { count: number; wet: number; dirty: number }
 }

@@ -14,6 +14,7 @@ use App\Entity\User;
 use App\Repository\DiaperChangeRepository;
 use App\Repository\FeedingRepository;
 use App\Repository\UserRepository;
+use App\Repository\VitaminDDoseRepository;
 use App\Repository\WeightEntryRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -32,6 +33,7 @@ final class BabyController extends ApiController
         private readonly FeedingRepository $feedings,
         private readonly DiaperChangeRepository $diapers,
         private readonly WeightEntryRepository $weights,
+        private readonly VitaminDDoseRepository $vitaminD,
     ) {
     }
 
@@ -47,6 +49,8 @@ final class BabyController extends ApiController
         $input = Input::of($request);
         $baby = new Baby($input->string('name', 'Der Name', 100), $this->birthDate($input), $user);
         $baby->setSex($this->sex($input));
+        $baby->setBirthWeight($this->birthWeight($input));
+        $baby->setVitaminDFrom($this->vitaminDFrom($input));
 
         $this->em->persist($baby);
         $this->em->flush();
@@ -74,6 +78,12 @@ final class BabyController extends ApiController
         }
         if ($input->has('sex')) {
             $baby->setSex($this->sex($input));
+        }
+        if ($input->has('birthWeight')) {
+            $baby->setBirthWeight($this->birthWeight($input));
+        }
+        if ($input->has('vitaminDFrom')) {
+            $baby->setVitaminDFrom($this->vitaminDFrom($input));
         }
         $this->em->flush();
 
@@ -153,6 +163,7 @@ final class BabyController extends ApiController
         $lastWeight = $this->weights->lastOf($baby);
         $feedings = $this->feedings->since($baby, $since);
         $diapers = $this->diapers->since($baby, $since);
+        $vitaminD = $this->vitaminD->givenSince($baby, $since);
 
         return $this->json([
             'baby' => Payload::baby($baby),
@@ -162,6 +173,7 @@ final class BabyController extends ApiController
             'lastDiaper' => $lastDiaper === null ? null : Payload::diaper($lastDiaper),
             'lastWeight' => $lastWeight === null ? null : Payload::weight($lastWeight),
             'since' => Payload::time($since),
+            'vitaminD' => $vitaminD === null ? null : Payload::vitaminD($vitaminD),
             'feedings' => [
                 'count' => count($feedings),
                 'totalSeconds' => array_sum(array_map(static fn (Feeding $f) => $f->totalSeconds($now), $feedings)),
@@ -193,6 +205,18 @@ final class BabyController extends ApiController
         }
 
         return $date;
+    }
+
+    /** Optional; the same bounds as a weighing, where a value outside them is kg typed as g. */
+    private function birthWeight(Input $input): ?int
+    {
+        return $input->isEmpty('birthWeight') ? null : $input->int('birthWeight', 'Das Geburtsgewicht', WeightController::MIN_GRAMS, WeightController::MAX_GRAMS);
+    }
+
+    /** Optional: no date, no daily question. */
+    private function vitaminDFrom(Input $input): ?\DateTimeImmutable
+    {
+        return $input->isEmpty('vitaminDFrom') ? null : $input->date('vitaminDFrom', 'Vitamin D ab');
     }
 
     /** Optional: absent, null or empty means unknown. */

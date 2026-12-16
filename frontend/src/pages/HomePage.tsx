@@ -8,6 +8,20 @@ import { Card, Spinner } from '../components/ui'
 import { ago, clock, day, kilograms, minutes, time, todayStartIso } from '../lib/format'
 import { diaperLabel } from '../lib/entries'
 
+function count(n: number) {
+  return { value: String(n), unit: '' }
+}
+
+/**
+ * The tile is a third of a phone's width: "1 Std. 7 Min." wraps there and pushes its label out of
+ * line with the others. A short number and a small unit stay on one line.
+ */
+function duration(seconds: number) {
+  const total = Math.round(seconds / 60)
+  if (total < 60) return { value: String(total), unit: 'Min.' }
+  return { value: `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`, unit: 'Std.' }
+}
+
 /** Übersicht: when the baby last ate and on which side, the last diaper, the last weight, today's counts. */
 export default function HomePage() {
   const baby = useBaby()
@@ -139,13 +153,16 @@ export default function HomePage() {
         <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-400">Heute</h2>
         <div className="grid grid-cols-3 gap-3 text-center">
           {[
-            ['Mahlzeiten', String(summary.feedings.count)],
-            ['Stillzeit', minutes(summary.feedings.totalSeconds)],
-            ['Windeln', `${summary.diapers.count}`],
-          ].map(([label, value]) => (
-            <Card key={label} className="px-2 py-3">
-              <p className="text-xl font-bold text-emerald-600">{value}</p>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>
+            { label: 'Mahlzeiten', ...count(summary.feedings.count) },
+            { label: 'Stillzeit', ...duration(summary.feedings.totalSeconds) },
+            { label: 'Windeln', ...count(summary.diapers.count) },
+          ].map(({ label, value, unit }) => (
+            <Card key={label} className="px-2 py-4">
+              <p className="tabular whitespace-nowrap text-2xl font-bold leading-none text-emerald-600">
+                {value}
+                {unit && <span className="ml-1 text-sm font-semibold text-emerald-600/70">{unit}</span>}
+              </p>
+              <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>
             </Card>
           ))}
         </div>

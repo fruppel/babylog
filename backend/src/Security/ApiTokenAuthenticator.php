@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security;
 
-use App\Repository\UserRepository;
+use App\Repository\ApiTokenRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,52 +18,50 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
 
 /**
- * Bearer tokens, as in culivo, but sliding: a token lives TOKEN_LIFETIME from its last use rather
- * than from login. A baby tracker is opened at three in the morning with one hand; being signed out
- * there because a day has passed is the wrong trade. The expiry is pushed forward at most once a
- * day, so this does not write on every request.
+ * Bearer tokens, one ApiToken row per signed-in device; lifetimes and sliding live there.
  */
 class ApiTokenAuthenticator extends AbstractAuthenticator
 {
-    public const TOKEN_LIFETIME = '+30 days';
-    private const EXTEND_WHEN_BELOW = '+29 days';
-
     public function __construct(
-        private readonly UserRepository $userRepository,
+        private readonly ApiTokenRepository $tokens,
         private readonly EntityManagerInterface $em,
     ) {
     }
 
     public function supports(Request $request): ?bool
     {
-        $header = $request->headers->get('Authorization', '');
-
-        return str_starts_with($header, 'Bearer ');
+        return self::bearer($request) !== null;
     }
 
     public function authenticate(Request $request): Passport
     {
-        $token = substr($request->headers->get('Authorization', ''), 7);
+        $token = (string) self::bearer($request);
 
         return new SelfValidatingPassport(
             new UserBadge($token, function (string $token) {
-                $user = $token === '' ? null : $this->userRepository->findOneBy(['apiToken' => $token]);
+                $apiToken = $this->tokens->findByToken($token);
                 $now = new \DateTimeImmutable();
 
-                if ($user === null) {
+                if ($apiToken === null) {
                     throw new CustomUserMessageAuthenticationException('Invalid token.');
                 }
-                if ($user->getApiTokenExpiresAt() === null || $user->getApiTokenExpiresAt() < $now) {
+                if ($apiToken->isExpired($now)) {
                     throw new CustomUserMessageAuthenticationException('Token expired.');
                 }
-                if ($user->getApiTokenExpiresAt() < $now->modify(self::EXTEND_WHEN_BELOW)) {
-                    $user->setApiTokenExpiresAt($now->modify(self::TOKEN_LIFETIME));
+                if ($apiToken->slide($now)) {
                     $this->em->flush();
                 }
 
-                return $user;
+                return $apiToken->getUser();
             })
         );
+    }
+
+    public static function bearer(Request $request): ?string
+    {
+        $header = $request->headers->get('Authorization', '');
+
+        return str_starts_with($header, 'Bearer ') ? substr($header, 7) : null;
     }
 
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response

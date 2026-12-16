@@ -11,6 +11,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const register = mode === 'register'
@@ -22,8 +23,8 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     setError(null)
     setLoading(true)
     try {
-      const data = await api.post<{ token: string; user: User }>(register ? '/auth/register' : '/auth/login', { email, password })
-      login(data.token, data.user)
+      const data = await api.post<{ token: string; user: User }>(register ? '/auth/register' : '/auth/login', { email, password, remember })
+      login(data.token, data.user, remember)
       navigate('/')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Das hat nicht geklappt.')
@@ -57,6 +58,15 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
+          <label className="flex cursor-pointer items-center gap-3 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="h-5 w-5 rounded accent-emerald-500"
+            />
+            Angemeldet bleiben
+          </label>
           <Button type="submit" disabled={loading} className="w-full">
             {loading ? 'Einen Moment …' : register ? 'Registrieren' : 'Anmelden'}
           </Button>

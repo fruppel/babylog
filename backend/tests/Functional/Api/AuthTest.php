@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api;
 
+use App\Entity\ApiToken;
 use App\Entity\User;
 use App\Tests\Functional\ApiTestCase;
 
@@ -92,29 +93,89 @@ final class AuthTest extends ApiTestCase
         self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $this->decode()['token']);
     }
 
-    public function testTheIssuedTokenLastsThirtyDays(): void
+    public function testWithoutRememberTheTokenLastsTwelveHours(): void
     {
-        $user = $this->createUser('user@example.com', 'correct-horse');
+        $this->createUser('user@example.com', 'correct-horse');
 
         $token = $this->tokenFor('user@example.com');
 
-        $user = $this->reload($user);
-        self::assertSame($token, $user->getApiToken());
-        self::assertGreaterThan(new \DateTimeImmutable('+29 days'), $user->getApiTokenExpiresAt());
-        self::assertLessThan(new \DateTimeImmutable('+31 days'), $user->getApiTokenExpiresAt());
+        $apiToken = $this->apiToken($token);
+        self::assertFalse($apiToken->isRemembered());
+        self::assertGreaterThan(new \DateTimeImmutable('+11 hours'), $apiToken->getExpiresAt());
+        self::assertLessThan(new \DateTimeImmutable('+13 hours'), $apiToken->getExpiresAt());
     }
 
-    public function testUsingATokenPushesItsExpiryForward(): void
+    public function testRememberMakesTheTokenLastAYear(): void
+    {
+        $this->createUser('user@example.com', 'correct-horse');
+
+        $this->postJson('/api/auth/login', ['email' => 'user@example.com', 'password' => 'correct-horse', 'remember' => true]);
+
+        $apiToken = $this->apiToken($this->decode()['token']);
+        self::assertTrue($apiToken->isRemembered());
+        self::assertGreaterThan(new \DateTimeImmutable('+364 days'), $apiToken->getExpiresAt());
+    }
+
+    public function testRegistrationHonoursRemember(): void
+    {
+        $this->postJson('/api/auth/register', ['email' => 'new@example.com', 'password' => 'long-enough', 'remember' => true]);
+
+        self::assertTrue($this->apiToken($this->decode()['token'])->isRemembered());
+    }
+
+    public function testOnlyTheHashOfATokenIsStored(): void
+    {
+        $this->createUser('user@example.com', 'correct-horse');
+        $token = $this->tokenFor('user@example.com');
+
+        $stored = $this->em->getConnection()->fetchFirstColumn('SELECT token_hash FROM api_token');
+
+        self::assertSame([hash('sha256', $token)], $stored);
+    }
+
+    public function testUsingARememberedTokenPushesItsExpiryForward(): void
     {
         $user = $this->createUser();
-        $user->setApiToken(str_repeat('c', 64));
-        $user->setApiTokenExpiresAt(new \DateTimeImmutable('+2 days'));
-        $this->em->flush();
+        $this->storeToken($user, str_repeat('c', 64), true, '+2 days');
 
         $this->getJson('/api/auth/me', str_repeat('c', 64));
 
         self::assertSame(200, $this->statusCode());
-        self::assertGreaterThan(new \DateTimeImmutable('+29 days'), $this->reload($user)->getApiTokenExpiresAt());
+        self::assertGreaterThan(new \DateTimeImmutable('+364 days'), $this->apiToken(str_repeat('c', 64))->getExpiresAt());
+    }
+
+    public function testUsingASessionTokenPushesItsExpiryForwardOnlyToTwelveHours(): void
+    {
+        $user = $this->createUser();
+        $this->storeToken($user, str_repeat('c', 64), false, '+1 hour');
+
+        $this->getJson('/api/auth/me', str_repeat('c', 64));
+
+        $expiresAt = $this->apiToken(str_repeat('c', 64))->getExpiresAt();
+        self::assertGreaterThan(new \DateTimeImmutable('+11 hours'), $expiresAt);
+        self::assertLessThan(new \DateTimeImmutable('+13 hours'), $expiresAt);
+    }
+
+    public function testSigningInAgainKeepsTheOtherDevicesSignedIn(): void
+    {
+        // The admin and a second phone sign in with the same account; neither may end the other.
+        $this->createUser('user@example.com', 'correct-horse');
+        $phone = $this->tokenFor('user@example.com');
+        $this->tokenFor('user@example.com');
+
+        $this->getJson('/api/auth/me', $phone);
+
+        self::assertSame(200, $this->statusCode());
+    }
+
+    public function testSigningInClearsTheAccountsExpiredTokens(): void
+    {
+        $user = $this->createUser('user@example.com', 'correct-horse');
+        $this->storeToken($user, str_repeat('e', 64), true, '-1 minute');
+
+        $this->tokenFor('user@example.com');
+
+        self::assertNull($this->em->getRepository(ApiToken::class)->findByToken(str_repeat('e', 64)));
     }
 
     public function testTheLoginResponseDoesNotLeakThePassword(): void
@@ -159,10 +220,7 @@ final class AuthTest extends ApiTestCase
 
     public function testAnExpiredTokenIsRefused(): void
     {
-        $user = $this->createUser();
-        $user->setApiToken(str_repeat('b', 64));
-        $user->setApiTokenExpiresAt(new \DateTimeImmutable('-1 minute'));
-        $this->em->flush();
+        $this->storeToken($this->createUser(), str_repeat('b', 64), true, '-1 minute');
 
         $this->getJson('/api/auth/me', str_repeat('b', 64));
 
@@ -171,14 +229,40 @@ final class AuthTest extends ApiTestCase
 
     public function testATokenStopsWorkingAfterLoggingOut(): void
     {
-        $user = $this->createUser('user@example.com', 'correct-horse');
+        $this->createUser('user@example.com', 'correct-horse');
         $token = $this->tokenFor('user@example.com');
 
         $this->postJson('/api/auth/logout', [], $token);
         self::assertSame(200, $this->statusCode());
-        self::assertNull($this->reload($user)->getApiToken());
 
         $this->getJson('/api/auth/me', $token);
         self::assertSame(401, $this->statusCode());
+    }
+
+    public function testLoggingOutLeavesTheOtherDevicesSignedIn(): void
+    {
+        $this->createUser('user@example.com', 'correct-horse');
+        $phone = $this->tokenFor('user@example.com');
+        $laptop = $this->tokenFor('user@example.com');
+
+        $this->postJson('/api/auth/logout', [], $laptop);
+
+        $this->getJson('/api/auth/me', $phone);
+        self::assertSame(200, $this->statusCode());
+    }
+
+    private function storeToken(User $user, string $token, bool $remembered, string $expiresIn): void
+    {
+        $apiToken = new ApiToken($user, $token, $remembered);
+        $apiToken->setExpiresAt(new \DateTimeImmutable($expiresIn));
+        $this->em->persist($apiToken);
+        $this->em->flush();
+    }
+
+    private function apiToken(string $token): ApiToken
+    {
+        $this->em->clear();
+
+        return $this->em->getRepository(ApiToken::class)->findByToken($token);
     }
 }

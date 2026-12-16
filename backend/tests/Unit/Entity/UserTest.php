@@ -42,12 +42,4 @@ final class UserTest extends TestCase
         self::assertSame('someone@example.com', $user->getEmail());
         self::assertSame('someone@example.com', $user->getUserIdentifier());
     }
-
-    public function testANewUserHasNoToken(): void
-    {
-        $user = new User();
-
-        self::assertNull($user->getApiToken());
-        self::assertNull($user->getApiTokenExpiresAt());
-    }
 }

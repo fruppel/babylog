@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { TOKEN_KEY, UNAUTHORIZED_EVENT } from '../api/client'
+import { storedItem, TOKEN_KEY, UNAUTHORIZED_EVENT } from '../api/client'
 import type { User } from '../api/types'
 
 interface AuthContextValue {
   user: User | null
-  login: (token: string, user: User) => void
+  login: (token: string, user: User, remember: boolean) => void
   logout: () => void
   isAuthenticated: boolean
 }
@@ -13,23 +13,31 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 const USER_KEY = 'babylog_admin_user'
 
+function clearStorage() {
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem(TOKEN_KEY)
+    storage.removeItem(USER_KEY)
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY))
+  const [token, setToken] = useState<string | null>(() => storedItem(TOKEN_KEY))
   const [user, setUser] = useState<User | null>(() => {
-    const stored = localStorage.getItem(USER_KEY)
+    const stored = storedItem(USER_KEY)
     return stored ? (JSON.parse(stored) as User) : null
   })
 
-  const login = useCallback((newToken: string, newUser: User) => {
-    localStorage.setItem(TOKEN_KEY, newToken)
-    localStorage.setItem(USER_KEY, JSON.stringify(newUser))
+  const login = useCallback((newToken: string, newUser: User, remember: boolean) => {
+    clearStorage()
+    const storage = remember ? localStorage : sessionStorage
+    storage.setItem(TOKEN_KEY, newToken)
+    storage.setItem(USER_KEY, JSON.stringify(newUser))
     setToken(newToken)
     setUser(newUser)
   }, [])
 
   const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem(USER_KEY)
+    clearStorage()
     setToken(null)
     setUser(null)
   }, [])

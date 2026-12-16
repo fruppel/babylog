@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Api\Payload;
+use App\Entity\ApiToken;
 use App\Entity\User;
+use App\Repository\ApiTokenRepository;
 use App\Repository\UserRepository;
 use App\Security\ApiTokenAuthenticator;
 use Doctrine\ORM\EntityManagerInterface;
@@ -19,7 +21,10 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * Registration and sign-in by e-mail address and password, handing out bearer tokens (see
- * ApiTokenAuthenticator). Nothing is mailed: there is no confirmation and no reset link yet.
+ * ApiToken). Nothing is mailed: there is no confirmation and no reset link yet.
+ *
+ * Both take `remember`: true is "Angemeldet bleiben", a year from the last use; anything else is a
+ * session the browser forgets with the tab.
  */
 final class AuthController extends AbstractController
 {
@@ -28,6 +33,7 @@ final class AuthController extends AbstractController
     public function __construct(
         private readonly UserPasswordHasherInterface $hasher,
         private readonly UserRepository $users,
+        private readonly ApiTokenRepository $tokens,
         private readonly EntityManagerInterface $em,
     ) {
     }
@@ -36,7 +42,7 @@ final class AuthController extends AbstractController
     #[Route('/api/auth/register', name: 'auth_register', methods: ['POST'])]
     public function register(Request $request): JsonResponse
     {
-        [$email, $password] = $this->credentials($request);
+        [$email, $password, $remember] = $this->credentials($request);
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return $this->json(['error' => 'Bitte eine gültige E-Mail-Adresse angeben.'], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -53,28 +59,31 @@ final class AuthController extends AbstractController
         $user->setPassword($this->hasher->hashPassword($user, $password));
         $this->em->persist($user);
 
-        return $this->json($this->signIn($user), Response::HTTP_CREATED);
+        return $this->json($this->signIn($user, $remember), Response::HTTP_CREATED);
     }
 
     #[Route('/api/auth/login', name: 'auth_login', methods: ['POST'])]
     public function login(Request $request): JsonResponse
     {
-        [$email, $password] = $this->credentials($request);
+        [$email, $password, $remember] = $this->credentials($request);
 
         $user = $this->users->findByEmail($email);
         if ($user === null || !$this->hasher->isPasswordValid($user, $password)) {
             return $this->json(['error' => 'E-Mail-Adresse oder Passwort ist falsch.'], Response::HTTP_UNAUTHORIZED);
         }
 
-        return $this->json($this->signIn($user));
+        return $this->json($this->signIn($user, $remember));
     }
 
+    /** Only this device: the other parent's phone, and this person's other devices, stay signed in. */
     #[Route('/api/auth/logout', name: 'auth_logout', methods: ['POST'])]
-    public function logout(#[CurrentUser] User $user): JsonResponse
+    public function logout(Request $request): JsonResponse
     {
-        $user->setApiToken(null);
-        $user->setApiTokenExpiresAt(null);
-        $this->em->flush();
+        $apiToken = $this->tokens->findByToken((string) ApiTokenAuthenticator::bearer($request));
+        if ($apiToken !== null) {
+            $this->em->remove($apiToken);
+            $this->em->flush();
+        }
 
         return $this->json(['message' => 'Abgemeldet.']);
     }
@@ -86,17 +95,18 @@ final class AuthController extends AbstractController
     }
 
     /** @return array{token: string, user: array<string, mixed>} */
-    private function signIn(User $user): array
+    private function signIn(User $user, bool $remember): array
     {
+        $now = new \DateTimeImmutable();
         $token = bin2hex(random_bytes(32));
-        $user->setApiToken($token);
-        $user->setApiTokenExpiresAt(new \DateTimeImmutable(ApiTokenAuthenticator::TOKEN_LIFETIME));
+        $this->em->persist(new ApiToken($user, $token, $remember, $now));
         $this->em->flush();
+        $this->tokens->deleteExpiredOf($user, $now);
 
         return ['token' => $token, 'user' => Payload::user($user)];
     }
 
-    /** @return array{string, string} */
+    /** @return array{string, string, bool} */
     private function credentials(Request $request): array
     {
         try {
@@ -105,6 +115,6 @@ final class AuthController extends AbstractController
             $data = [];
         }
 
-        return [trim((string) ($data['email'] ?? '')), (string) ($data['password'] ?? '')];
+        return [trim((string) ($data['email'] ?? '')), (string) ($data['password'] ?? ''), ($data['remember'] ?? false) === true];
     }
 }

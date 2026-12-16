@@ -29,12 +29,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private string $password;
 
-    #[ORM\Column(length: 64, nullable: true, unique: true)]
-    private ?string $apiToken = null;
-
-    #[ORM\Column(nullable: true)]
-    private ?\DateTimeImmutable $apiTokenExpiresAt = null;
-
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -111,30 +105,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setPassword(string $password): static
     {
         $this->password = $password;
-
-        return $this;
-    }
-
-    public function getApiToken(): ?string
-    {
-        return $this->apiToken;
-    }
-
-    public function setApiToken(?string $apiToken): static
-    {
-        $this->apiToken = $apiToken;
-
-        return $this;
-    }
-
-    public function getApiTokenExpiresAt(): ?\DateTimeImmutable
-    {
-        return $this->apiTokenExpiresAt;
-    }
-
-    public function setApiTokenExpiresAt(?\DateTimeImmutable $apiTokenExpiresAt): static
-    {
-        $this->apiTokenExpiresAt = $apiTokenExpiresAt;
 
         return $this;
     }

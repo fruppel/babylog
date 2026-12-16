@@ -24,7 +24,7 @@ make help                        # every target
 ```
 
 **http://localhost:8096** (app) · **http://localhost:8096/admin/** (admin) · MariaDB on **3319** —
-one above ferrum's 8093 and 3316, continuing one port per app so every stack runs at once. One
+one above ai-roadmap's 8095 and 3318, continuing one port per app so every stack runs at once. One
 port, split by path by the backend container's Caddy (`docker/Caddyfile`): `/api/*` → Symfony,
 `/admin/*` → admin Vite, everything else → app Vite. Same-origin, so no CORS anywhere.
 
@@ -73,8 +73,12 @@ clears it.
 
 ## Auth
 
-Bearer tokens on the `app_user` row (64 hex chars), as in culivo, but **sliding 30 days**: each use
-pushes the expiry forward at most once a day (`ApiTokenAuthenticator`). Addresses are stored and
+Bearer tokens, **one `ApiToken` row per signed-in device**, stored as SHA-256 only — signing in on
+the admin or a second phone never signs the first one out, and logout ends only this device.
+Login and register take `remember` ("Angemeldet bleiben"): with it the token slides to **a year**
+from its last use and the browser keeps it in `localStorage`; without it, **12 hours** and
+`sessionStorage`, gone with the tab. Sliding writes at most once a day (remembered) or once an hour
+(session); expired rows of an account are deleted on its next sign-in. Addresses are stored and
 matched lower-case. Public routes: `POST /api/auth/register`, `POST /api/auth/login`,
 `GET /api/health` — `RouteProtectionTest` holds the same list, asks the router for every `/api`
 route and fails if anything else answers anonymously, or if an admin route answers a non-admin.

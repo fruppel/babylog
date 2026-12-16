@@ -36,3 +36,20 @@ every other FrankenPHP app there:
 4. **First deploy**: re-run the latest workflow on `main`, then promote the first admin after
    registering in the app:
    `sudo docker compose -f /etc/babylog/docker-compose.prod.yml exec backend php bin/console app:user:promote you@example.com`
+
+## Importing a Baby+ export
+
+`app:import:babyplus` reads breastfeedings and weights from a Baby+ JSON export into one of an
+account's babies. The export is a family's data, so it never goes into this repository: copy it to
+the server and pipe it in.
+
+```bash
+scp babyplus_data_export.json fruppel.de:~/
+# Without --baby it lists the account's babies with their IDs, and "new" to create the export's baby.
+sudo docker compose -f /etc/babylog/docker-compose.prod.yml exec -T backend \
+  php bin/console app:import:babyplus - you@example.com --baby=new --dry-run < ~/babyplus_data_export.json
+```
+
+Drop `--dry-run` to write. Importing a later export again (with `--baby=<id>` this time) adds only
+the entries that are new; entries deleted in Babylog stay deleted, and a feeding already logged in
+Babylog at the same time is skipped. Delete the file from the server afterwards.

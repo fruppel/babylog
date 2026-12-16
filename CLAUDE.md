@@ -1,0 +1,112 @@
+# Babylog — CLAUDE.md
+
+A baby tracker: babies with their caregivers, weighings, diaper changes and feedings (breastfeeding
+with a per-side timer so far). Symfony 8.1 API + React 19/Vite/TypeScript/Tailwind frontend + admin
+frontend + MariaDB 11.4, fully Dockerized. PHP never runs on the host. Built after culivo (React,
+two SPAs, bearer tokens, registration) with ferrum's port scheme and `/api/health`.
+
+## Stack
+
+| Layer          | Technology |
+|----------------|------------|
+| Backend        | Symfony 8.1, PHP 8.4, Doctrine ORM + Migrations |
+| Frontend       | React 19, Vite 8, TypeScript, Tailwind v4 (`frontend/`) |
+| Admin frontend | React 19, Vite 8, TypeScript, Tailwind v4 (`frontend-admin/`, own package.json) |
+| Runtime        | FrankenPHP (Caddy + PHP in one container) |
+| Database       | MariaDB 11.4 |
+
+## Local dev
+
+```bash
+make up
+make migrate && make migrate-test
+make help                        # every target
+```
+
+**http://localhost:8096** (app) · **http://localhost:8096/admin/** (admin) · MariaDB on **3319** —
+one above ferrum's 8093 and 3316, continuing one port per app so every stack runs at once. One
+port, split by path by the backend container's Caddy (`docker/Caddyfile`): `/api/*` → Symfony,
+`/admin/*` → admin Vite, everything else → app Vite. Same-origin, so no CORS anywhere.
+
+The first admin: register in the app, then `make console ARGS='app:user:promote you@example.com'`.
+After that, admins can grant admin to others in the admin panel (never change their own).
+
+## Domain
+
+**Caregivers are equals.** A `Baby` has many `User`s (table `baby_caregiver`); whoever is one sees
+and logs everything and can add another *existing* account by e-mail (nothing is mailed, so the
+partner registers first). The last caregiver cannot leave — deleting the baby is the way, and that
+deletes its entries for everyone (`ON DELETE CASCADE`). Someone else's baby or entry is a **404,
+not a 403**; `ApiController::babyOf()` / `entryOf()` are the only lookups controllers use.
+
+**Every entry is a row with a time and a creator**: `WeightEntry` (grams, int, 200–30 000),
+`DiaperChange` (two flags `wet`/`dirty`: "Beides" is both, "Trocken" neither — so "wet today"
+counts include both), `Feeding`. `createdBy` is `SET NULL` on account deletion.
+
+**Feeding has a `type`; only `breast` exists.** Abpumpen, Flasche and Beikost are tabs that say
+"Kommt bald". They should become further types of `Feeding`, listed and summed alongside, not new
+tables. Add the type to `Feeding::TYPES` and give it its own fields/factory.
+
+**The breastfeeding timer lives on the server**, so it survives reloads and both parents' phones
+show the same one. A running feeding has `endedAt = null`; at most one side is active
+(`activeSide` + `activeSince`), and `leftSeconds`/`rightSeconds` hold time *not* counting the
+running stretch. Tap the other side → switch; tap the active side → pause; stop → `endedAt`;
+"Zurücksetzen" deletes it. One running feeding per baby: starting another answers 409 *with the
+running one*, which the frontend then shows. "Bearbeiten" on the start time of a running feeding
+(`moveStart`) credits/debits the difference to the side running now (or last). Finished feedings
+are corrected with `correct()`, which recomputes `endedAt = startedAt + left + right`. All of this
+takes `$now` as an argument — `tests/Unit/Entity/FeedingTest.php` covers it without a clock.
+
+**The browser counts on from the server's seconds**, not from `activeSince`: the API returns
+seconds as of the server's now, and `useFeedingTimer` adds the time since the response arrived. A
+phone with a wrong clock still shows the right duration. It polls every 15 s and on
+`visibilitychange`, which is how the other parent's taps show up.
+
+**Times are UTC everywhere on the server** (`Kernel::boot()` pins the zone; columns carry none). The
+API writes ISO 8601 with `+00:00` and takes any offset; `Input::dateTime()` refuses the future
+(1-minute grace). "Today" is the browser's: the home screen sends its local midnight as `since`.
+
+**API conventions.** Bodies are read through `App\Api\Input` (German messages, 422 via
+`InvalidInput`); responses are built in `App\Api\Payload` only. `JsonErrorSubscriber` turns every
+HTTP exception under `/api/` into `{ "error": "…" }`. On PATCH, a missing field is kept and `null`
+clears it.
+
+## Auth
+
+Bearer tokens on the `app_user` row (64 hex chars), as in culivo, but **sliding 30 days**: each use
+pushes the expiry forward at most once a day (`ApiTokenAuthenticator`). Addresses are stored and
+matched lower-case. Public routes: `POST /api/auth/register`, `POST /api/auth/login`,
+`GET /api/health` — `RouteProtectionTest` holds the same list, asks the router for every `/api`
+route and fails if anything else answers anonymously, or if an admin route answers a non-admin.
+Admins see counts, never anyone's entries.
+
+## Testing
+
+```bash
+make test          # PHPUnit, both suites (unit: no DB; functional: MariaDB `babylog_test`)
+make migrate-test  # replay migrations into the test database
+make test-e2e      # Playwright smoke test against the running stack
+```
+
+Same arrangement as culivo: `dbname_suffix` makes the test DB `babylog_test`; `docker/mariadb-init/`
+creates it on first volume init (an older volume needs `docker compose down -v` once);
+`phpunit.dist.xml` sets `APP_ENV` as both `<server>` and `<env>`. `ApiTestCase` empties every table
+before each test and gets tokens through the real login endpoint.
+
+## Frontend
+
+German UI, mobile first (`max-w-lg`, bottom tab bar, bottom sheets), light mint page with emerald
+for what can be tapped; rose only for reset/delete. Two spaces, no semicolons (Vite template
+style). Screens: Übersicht (summary), Mahlzeit (tabs; Stillen = timer + "Alle Einträge"), Windel,
+Gewicht (chart + list), Mehr (babies, caregivers, account). Without a baby every route sends you to
+"Mehr" to add one. The selected baby is remembered per device (`localStorage`).
+
+## Production
+
+Arranged like culivo/ferrum: one image `ghcr.io/fruppel/babylog` from
+`docker/backend.prod.Dockerfile` (both SPAs built into `public/` and `public/admin/`,
+`docker/Caddyfile.prod`), host Caddy → `127.0.0.1:8096`, own MariaDB container. The compose file
+and deploy script live in fruppel-server (`apps/babylog/`, `deploy/deploy-app.sh`); CI only invokes
+`sudo /usr/local/sbin/deploy-app.sh babylog main`. **The deploy job only runs once the repository
+variable `DEPLOY_ENABLED` is `true`** — set it when the server side exists. See
+`docs/DEPLOYMENT.md`.

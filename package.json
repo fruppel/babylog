@@ -1,0 +1,11 @@
+{
+  "name": "babylog-e2e",
+  "private": true,
+  "description": "End-to-end tests for the assembled production image. The two frontends have their own package.json each; this one exists only so the tests are not owned by either of them.",
+  "scripts": {
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1"
+  }
+}

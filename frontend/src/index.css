@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/*
+ * Light and green: a mint page, white cards, emerald for what can be tapped and what is running.
+ * Rose is kept for the two things that throw something away (reset, delete).
+ */
+@theme {
+  --color-page: #f3faf6;
+  --font-sans: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-slate-800);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Digits that do not jump while a timer counts. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

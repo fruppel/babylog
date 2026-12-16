@@ -1,0 +1,10 @@
+# Keep host build artifacts out of the image build context.
+**/vendor/
+**/node_modules/
+**/var/
+frontend/dist/
+backend/.env.local
+.git
+.github
+.idea
+**/.DS_Store

@@ -86,6 +86,7 @@ class ImportBabyplusCommand extends Command
         if ($choice === self::CREATE) {
             $baby = new Baby($profile['name'], $profile['birthDate'], $user);
             $baby->setSex($profile['sex']);
+            $baby->setBirthWeight($profile['birthWeight']);
             $io->text(sprintf('Creating %s, born %s.', $profile['name'], $profile['birthDate']->format('Y-m-d')));
         } else {
             $baby = $choice;
@@ -116,7 +117,7 @@ class ImportBabyplusCommand extends Command
     }
 
     /**
-     * @param array{name: string, birthDate: \DateTimeImmutable} $profile
+     * @param array{name: string, birthDate: \DateTimeImmutable, birthWeight: ?int} $profile
      * @return Baby|self::CREATE|null null when no baby could be chosen
      */
     private function chooseBaby(InputInterface $input, SymfonyStyle $io, User $user, array $profile): Baby|string|null

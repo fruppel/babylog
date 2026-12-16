@@ -43,6 +43,11 @@ not a 403**; `ApiController::babyOf()` / `entryOf()` are the only lookups contro
 `DiaperChange` (two flags `wet`/`dirty`: "Beides" is both, "Trocken" neither — so "wet today"
 counts include both), `Feeding`. `createdBy` is `SET NULL` on account deletion.
 
+**Baby settings beyond name and birth date are optional.** `birthWeight` (grams) is what the weight
+page measures "% zur Geburt" against. `vitaminDFrom`: from that day on the home screen asks once a
+day; a `VitaminDDose` per tick, at most one since the browser's local midnight (409 with the
+existing one otherwise), undoable.
+
 **Feeding has a `type`; only `breast` exists.** Abpumpen, Flasche and Beikost are tabs that say
 "Kommt bald". They should become further types of `Feeding`, listed and summed alongside, not new
 tables. Add the type to `Feeding::TYPES` and give it its own fields/factory.
@@ -104,7 +109,14 @@ before each test and gets tokens through the real login endpoint.
 German UI, mobile first (`max-w-lg`, bottom tab bar, bottom sheets), light mint page with emerald
 for what can be tapped; rose only for reset/delete. A `Card`'s background is its `tone`, never a
 `bg-` class passed in: two background classes are decided by stylesheet order, which is how the
-home screen's running-feeding tile once rendered white on white. Two spaces, no semicolons (Vite template
+home screen's running-feeding tile once rendered white on white. Cards and sheets are `bg-surface`,
+never `bg-white`.
+
+**Night theme** ("Darstellung" in Mehr: Automatisch / Hell / Dunkel, per device in localStorage):
+`.dark` on `<html>` redefines the theme variables in `src/index.css` — slate turned around, the
+light tints as dark ones — so components carry no `dark:` classes. Keep to the colours defined
+there; one outside them (a new hue, a hex value in an SVG) will not follow. `index.html` sets the
+class before the first paint, `src/lib/theme.ts` keeps it in step with the system. Two spaces, no semicolons (Vite template
 style). Screens: Übersicht (summary), Mahlzeit (tabs; Stillen = timer + "Alle Einträge"), Windel,
 Gewicht (chart + list), Mehr (babies, caregivers, account). Without a baby every route sends you to
 "Mehr" to add one. The selected baby is remembered per device (`localStorage`).

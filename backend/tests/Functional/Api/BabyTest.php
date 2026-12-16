@@ -155,4 +155,33 @@ final class BabyTest extends ApiTestCase
         self::assertSame(3870, $summary['lastWeight']['grams']);
         self::assertNull($summary['runningFeeding']);
     }
+
+    public function testBirthWeightAndVitaminDStartAreOptionalSettings(): void
+    {
+        $token = $this->signedIn();
+
+        $this->postJson('/api/babies', ['name' => 'Mia', 'birthDate' => '2026-11-01'], $token);
+        self::assertNull($this->decode()['birthWeight']);
+        self::assertNull($this->decode()['vitaminDFrom']);
+        $id = $this->decode()['id'];
+
+        $this->send('PATCH', "/api/babies/{$id}", ['birthWeight' => 3070, 'vitaminDFrom' => '2026-11-08'], $token);
+        self::assertSame(200, $this->statusCode());
+        self::assertSame(3070, $this->decode()['birthWeight']);
+        self::assertSame('2026-11-08', $this->decode()['vitaminDFrom']);
+
+        // An emptied field turns the setting off again.
+        $this->send('PATCH', "/api/babies/{$id}", ['birthWeight' => null, 'vitaminDFrom' => ''], $token);
+        self::assertNull($this->decode()['birthWeight']);
+        self::assertNull($this->decode()['vitaminDFrom']);
+    }
+
+    public function testABirthWeightInKilogramsIsRefused(): void
+    {
+        $token = $this->signedIn();
+
+        $this->postJson('/api/babies', ['name' => 'Mia', 'birthDate' => '2026-11-01', 'birthWeight' => 3], $token);
+
+        self::assertSame(422, $this->statusCode());
+    }
 }

@@ -6,7 +6,45 @@
  */
 @theme {
   --color-page: #f3faf6;
+  --color-surface: #ffffff;
   --font-sans: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/*
+ * Night: the same classes with other values, so no component needs a dark: twin of every colour.
+ * The scales are turned around — slate-800, the text colour, becomes light, slate-50 a hairline on
+ * a dark card — and the tints the light theme puts on white (emerald-50/100, rose-50/100) become
+ * dark greens and reds. emerald-500, the colour of what runs and what is tapped, stays: white text
+ * on it reads in both. Set on <html> by src/lib/theme.ts, before the first paint by index.html.
+ */
+.dark {
+  color-scheme: dark;
+  --color-page: #0c1512;
+  --color-surface: #15211d;
+
+  --color-slate-50: #1d2b26;
+  /* Below the surface, not above it: slate-100 is the recessed track a selected segment sits on. */
+  --color-slate-100: #0e1814;
+  --color-slate-200: #2f433b;
+  --color-slate-300: #4a5f57;
+  --color-slate-400: #82958d;
+  --color-slate-500: #a1b2ab;
+  --color-slate-600: #bdcac5;
+  --color-slate-700: #d4dfdb;
+  --color-slate-800: #e7eeeb;
+  --color-slate-900: #f3f7f5;
+
+  --color-emerald-50: #143328;
+  --color-emerald-100: #1c4537;
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  /* Only used at 5 % for hairlines around cards. */
+  --color-emerald-900: #ffffff;
+
+  --color-rose-50: #3b1a22;
+  --color-rose-100: #4b212b;
+  --color-rose-500: #fb7185;
+  --color-rose-600: #fda4af;
 }
 
 html,

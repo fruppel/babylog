@@ -19,8 +19,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** Weighings. Grams between 200 and 30 000: anything outside is a typo, most likely kg typed as g. */
 final class WeightController extends ApiController
 {
-    private const MIN_GRAMS = 200;
-    private const MAX_GRAMS = 30000;
+    public const MIN_GRAMS = 200;
+    public const MAX_GRAMS = 30000;
 
     public function __construct(
         private readonly EntityManagerInterface $em,

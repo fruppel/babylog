@@ -89,9 +89,12 @@ export default function WeightPage() {
           <Card>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Zuletzt · {day(latest!.measuredAt)}</p>
             <p className="mt-1 text-3xl font-bold text-emerald-600">{kilograms(latest!.grams)}</p>
-            {items.length > 1 && <Delta from={items[1].grams} to={latest!.grams} />}
+            <div className="flex flex-wrap gap-x-3">
+              {items.length > 1 && <Delta from={items[1].grams} to={latest!.grams} />}
+              {baby.birthWeight && <FromBirth birthWeight={baby.birthWeight} grams={latest!.grams} />}
+            </div>
             <div className="mt-4">
-              <WeightChart weights={items} />
+              <WeightChart weights={items} birthWeight={baby.birthWeight} />
             </div>
           </Card>
 
@@ -113,6 +116,19 @@ export default function WeightPage() {
       {adding && <WeightForm babyId={baby.id} onClose={() => setAdding(false)} onSaved={reload} />}
       {editing && <WeightForm babyId={baby.id} entry={editing} onClose={() => setEditing(null)} onSaved={reload} />}
     </div>
+  )
+}
+
+/** "−1,0 % zur Geburt": the figure midwife and paediatrician ask for in the first weeks. */
+function FromBirth({ birthWeight, grams: current }: { birthWeight: number; grams: number }) {
+  const percent = ((current - birthWeight) / birthWeight) * 100
+  const rounded = Math.round(percent * 10) / 10
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '±'
+  return (
+    <span className="text-sm font-semibold text-slate-500">
+      {sign}
+      {Math.abs(rounded).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} % zur Geburt
+    </span>
   )
 }
 

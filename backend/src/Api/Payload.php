@@ -8,6 +8,7 @@ use App\Entity\Baby;
 use App\Entity\DiaperChange;
 use App\Entity\Feeding;
 use App\Entity\User;
+use App\Entity\VitaminDDose;
 use App\Entity\WeightEntry;
 
 /**
@@ -37,6 +38,8 @@ final class Payload
             'name' => $baby->getName(),
             'birthDate' => $baby->getBirthDate()->format('Y-m-d'),
             'sex' => $baby->getSex(),
+            'birthWeight' => $baby->getBirthWeight(),
+            'vitaminDFrom' => $baby->getVitaminDFrom()?->format('Y-m-d'),
             'caregivers' => array_map(
                 static fn (User $user) => ['id' => $user->getId(), 'email' => $user->getEmail()],
                 $baby->getCaregivers(),
@@ -92,6 +95,16 @@ final class Payload
             'sides' => $feeding->sidesUsed($now),
             'note' => $feeding->getNote(),
             'createdBy' => $feeding->getCreatedBy()?->getEmail(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function vitaminD(VitaminDDose $dose): array
+    {
+        return [
+            'id' => $dose->getId(),
+            'givenAt' => self::time($dose->getGivenAt()),
+            'createdBy' => $dose->getCreatedBy()?->getEmail(),
         ];
     }
 

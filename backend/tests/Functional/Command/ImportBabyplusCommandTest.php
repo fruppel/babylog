@@ -111,6 +111,7 @@ final class ImportBabyplusCommandTest extends ApiTestCase
         // The calendar date of midnight +01:00, not the UTC instant a day earlier.
         self::assertSame('2026-12-01', $baby->getBirthDate()->format('Y-m-d'));
         self::assertSame('male', $baby->getSex());
+        self::assertSame(3070, $baby->getBirthWeight());
         self::assertSame([$user->getId()], array_map(static fn (User $u): ?int => $u->getId(), $baby->getCaregivers()));
         self::assertCount(2, $this->feedingsOf($baby));
     }
@@ -186,6 +187,7 @@ final class ImportBabyplusCommandTest extends ApiTestCase
                 'name' => 'Tom',
                 'birthdate' => '2026-12-01T00:00:00.000+01:00',
                 'gender' => 'boy',
+                'birthweight' => 3.07,
             ]],
             'baby_nursingfeed' => [
                 $this->feed(2, '2026-12-03T08:00:00.000+01:00', 0, 480, 'right', 'right'),

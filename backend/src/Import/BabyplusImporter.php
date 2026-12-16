@@ -49,7 +49,7 @@ final class BabyplusImporter
      * creating it in Babylog.
      *
      * @param array<string, mixed> $data
-     * @return array{id: int, name: string, birthDate: \DateTimeImmutable, sex: ?string}
+     * @return array{id: int, name: string, birthDate: \DateTimeImmutable, sex: ?string, birthWeight: ?int}
      */
     public static function profile(array $data): array
     {
@@ -71,6 +71,7 @@ final class BabyplusImporter
                 'girl' => 'female',
                 default => null,
             },
+            'birthWeight' => is_numeric($profile['birthweight'] ?? null) && $profile['birthweight'] > 0 ? (int) round($profile['birthweight'] * 1000) : null,
         ];
     }
 

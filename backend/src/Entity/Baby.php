@@ -34,6 +34,17 @@ class Baby
     #[ORM\Column(length: 10, nullable: true)]
     private ?string $sex = null;
 
+    /** Grams. The reference the weight page measures loss and regain against. */
+    #[ORM\Column(nullable: true)]
+    private ?int $birthWeight = null;
+
+    /**
+     * From this day on the home screen asks once a day whether vitamin D was given; null: never.
+     * A setting rather than a fixed age because when to start is the paediatrician's call.
+     */
+    #[ORM\Column(name: 'vitamin_d_from', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $vitaminDFrom = null;
+
     /** @var Collection<int, User> */
     #[ORM\ManyToMany(targetEntity: User::class)]
     #[ORM\JoinTable(name: 'baby_caregiver')]
@@ -78,6 +89,30 @@ class Baby
     public function setBirthDate(\DateTimeImmutable $birthDate): static
     {
         $this->birthDate = $birthDate;
+
+        return $this;
+    }
+
+    public function getBirthWeight(): ?int
+    {
+        return $this->birthWeight;
+    }
+
+    public function setBirthWeight(?int $birthWeight): static
+    {
+        $this->birthWeight = $birthWeight;
+
+        return $this;
+    }
+
+    public function getVitaminDFrom(): ?\DateTimeImmutable
+    {
+        return $this->vitaminDFrom;
+    }
+
+    public function setVitaminDFrom(?\DateTimeImmutable $vitaminDFrom): static
+    {
+        $this->vitaminDFrom = $vitaminDFrom;
 
         return $this;
     }

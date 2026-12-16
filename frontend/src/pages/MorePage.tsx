@@ -5,7 +5,9 @@ import type { Baby } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { useBabies } from '../baby/BabyContext'
 import { Button, Card, ErrorNote, Field, Input, Segmented, Sheet } from '../components/ui'
-import { age, longDate, todayDate } from '../lib/format'
+import { parseGrams } from '../lib/entries'
+import { age, grams, longDate, todayDate } from '../lib/format'
+import { setThemeChoice, themeChoice, type ThemeChoice } from '../lib/theme'
 
 type Sex = '' | 'female' | 'male'
 
@@ -14,6 +16,9 @@ function BabyForm({ baby, onClose }: { baby?: Baby; onClose: () => void }) {
   const [name, setName] = useState(baby?.name ?? '')
   const [birthDate, setBirthDate] = useState(baby?.birthDate ?? todayDate())
   const [sex, setSex] = useState<Sex>(baby?.sex ?? '')
+  const [birthWeight, setBirthWeight] = useState(baby?.birthWeight ? String(baby.birthWeight) : '')
+  const [vitaminD, setVitaminD] = useState(baby?.vitaminDFrom != null)
+  const [vitaminDFrom, setVitaminDFrom] = useState(baby?.vitaminDFrom ?? todayDate())
   const [error, setError] = useState<string | null>(null)
 
   async function run(request: () => Promise<Baby | void>) {
@@ -29,7 +34,12 @@ function BabyForm({ baby, onClose }: { baby?: Baby; onClose: () => void }) {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const body = { name, birthDate, sex: sex || null }
+    const weight = birthWeight.trim() === '' ? null : parseGrams(birthWeight)
+    if (birthWeight.trim() !== '' && weight === null) {
+      setError('Das Geburtsgewicht ist keine Zahl, die ich verstehe – z. B. 3070 oder 3,07.')
+      return
+    }
+    const body = { name, birthDate, sex: sex || null, birthWeight: weight, vitaminDFrom: vitaminD ? vitaminDFrom : null }
     run(() => (baby ? api.patch<Baby>(`/babies/${baby.id}`, body) : api.post<Baby>('/babies', body)))
   }
 
@@ -54,6 +64,20 @@ function BabyForm({ baby, onClose }: { baby?: Baby; onClose: () => void }) {
             ]}
           />
         </Field>
+        <Field label="Geburtsgewicht">
+          <Input inputMode="decimal" placeholder="z. B. 3070 g oder 3,07 kg" value={birthWeight} onChange={(e) => setBirthWeight(e.target.value)} />
+        </Field>
+        <div className="space-y-2">
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-700">
+            <input type="checkbox" checked={vitaminD} onChange={(e) => setVitaminD(e.target.checked)} className="h-5 w-5 rounded accent-emerald-500" />
+            Vitamin D täglich abhaken
+          </label>
+          {vitaminD && (
+            <Field label="Ab">
+              <Input type="date" required value={vitaminDFrom} onChange={(e) => setVitaminDFrom(e.target.value)} />
+            </Field>
+          )}
+        </div>
         <div className="flex gap-3 pt-2">
           {baby && (
             <Button
@@ -138,6 +162,7 @@ export default function MorePage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [editing, setEditing] = useState<Baby | null>(null)
+  const [theme, setTheme] = useState<ThemeChoice>(themeChoice)
   const adding = params.get('add') === '1' || babies.length === 0
 
   async function signOut() {
@@ -165,6 +190,11 @@ export default function MorePage() {
               <p className="text-sm text-slate-500">
                 geboren am {longDate(b.birthDate)} · {age(b.birthDate)}
               </p>
+              {(b.birthWeight || b.vitaminDFrom) && (
+                <p className="text-sm text-slate-500">
+                  {[b.birthWeight && `${grams(b.birthWeight)} bei Geburt`, b.vitaminDFrom && `Vitamin D ab ${longDate(b.vitaminDFrom)}`].filter(Boolean).join(' · ')}
+                </p>
+              )}
             </div>
             <Button variant="soft" className="py-2" onClick={() => setEditing(b)}>
               Bearbeiten
@@ -179,6 +209,22 @@ export default function MorePage() {
       </Button>
 
       <section className="pt-4">
+        <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-400">Darstellung</h2>
+        <Segmented<ThemeChoice>
+          value={theme}
+          onChange={(choice) => {
+            setThemeChoice(choice)
+            setTheme(choice)
+          }}
+          options={[
+            { value: 'auto', label: 'Automatisch' },
+            { value: 'light', label: 'Hell' },
+            { value: 'dark', label: 'Dunkel' },
+          ]}
+        />
+      </section>
+
+      <section>
         <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-400">Konto</h2>
         <Card className="flex items-center justify-between">
           <span className="truncate text-sm text-slate-600">{user?.email}</span>

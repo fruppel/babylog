@@ -43,6 +43,14 @@ final class Input
         return array_key_exists($key, $this->data);
     }
 
+    /** Absent, null or an emptied field: what an optional setting sends to mean "none". */
+    public function isEmpty(string $key): bool
+    {
+        $value = $this->data[$key] ?? null;
+
+        return $value === null || (is_string($value) && trim($value) === '');
+    }
+
     public function string(string $key, string $label, int $maxLength = 255): string
     {
         $value = $this->data[$key] ?? null;

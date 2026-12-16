@@ -151,7 +151,7 @@ export default function MorePage() {
       <h1 className="text-xl font-bold text-slate-800">Babys</h1>
 
       {babies.length === 0 && (
-        <Card className="bg-emerald-50 text-center ring-emerald-100">
+        <Card tone="soft" className="text-center">
           <p className="text-lg font-bold text-emerald-700">Willkommen bei Babylog!</p>
           <p className="mt-1 text-sm text-slate-600">Leg zuerst dein Baby an. Wenn dein Partner schon eines angelegt hat, kann er dich dort als Bezugsperson hinzufügen.</p>
         </Card>

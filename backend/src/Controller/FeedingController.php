@@ -35,7 +35,11 @@ final class FeedingController extends ApiController
     ) {
     }
 
-    /** Finished feedings, newest first, optionally of one type. */
+    /**
+     * Finished feedings, optionally of one type: the latest 200, newest first — or, given `from` and
+     * `to`, every one overlapping that range, oldest first. The range is capped at 35 days, which
+     * covers any week the browser asks for across a daylight-saving change.
+     */
     #[Route('/api/babies/{id}/feedings', name: 'feedings_list', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function list(#[CurrentUser] User $user, int $id, Request $request): JsonResponse
     {
@@ -46,11 +50,23 @@ final class FeedingController extends ApiController
         }
         $now = $this->now();
 
+        if ($request->query->has('from') || $request->query->has('to')) {
+            $range = Input::ofArray(['from' => $request->query->getString('from'), 'to' => $request->query->getString('to')]);
+            $from = $range->instant('from', 'Der Beginn');
+            $to = $range->instant('to', 'Das Ende');
+            if ($to <= $from) {
+                throw new InvalidInput('Das Ende muss nach dem Beginn liegen.');
+            }
+            if ($to > $from->modify('+35 days')) {
+                throw new InvalidInput('Der Zeitraum darf höchstens 35 Tage lang sein.');
+            }
+            $feedings = $this->feedings->between($baby, $type, $from, $to);
+        } else {
+            $feedings = $this->feedings->latestOf($baby, $type, 200);
+        }
+
         return $this->json([
-            'feedings' => array_map(
-                static fn (Feeding $f) => Payload::feeding($f, $now),
-                $this->feedings->latestOf($baby, $type, 200),
-            ),
+            'feedings' => array_map(static fn (Feeding $f) => Payload::feeding($f, $now), $feedings),
         ]);
     }
 

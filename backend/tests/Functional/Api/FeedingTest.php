@@ -182,4 +182,42 @@ final class FeedingTest extends ApiTestCase
         $this->send('DELETE', "/api/feedings/{$id}", null, $stranger);
         self::assertSame(404, $this->statusCode());
     }
+
+    public function testARangeListsEveryFeedingTouchingItOldestFirst(): void
+    {
+        $add = fn (string $startedAt, int $seconds) => $this->postJson("/api/babies/{$this->baby->getId()}/feedings", [
+            'type' => 'breast', 'startedAt' => $startedAt, 'leftSeconds' => $seconds,
+        ], $this->token);
+        $add('2026-12-01T23:50:00Z', 1200); // runs past midnight into the range
+        $add('2026-12-02T08:00:00Z', 600);
+        $add('2026-12-01T20:00:00Z', 600); // the day before
+        $add('2026-12-03T00:10:00Z', 600); // the day after
+
+        $this->getJson("/api/babies/{$this->baby->getId()}/feedings?from=2026-12-02T00:00:00Z&to=2026-12-03T00:00:00Z", $this->token);
+
+        self::assertSame(200, $this->statusCode());
+        self::assertSame(
+            ['2026-12-01T23:50:00+00:00', '2026-12-02T08:00:00+00:00'],
+            array_column($this->decode()['feedings'], 'startedAt'),
+        );
+    }
+
+    public function testARangeMayEndInTheFutureButNotBeAnyLength(): void
+    {
+        $base = "/api/babies/{$this->baby->getId()}/feedings";
+        $from = rawurlencode((new \DateTimeImmutable('-6 days'))->format(\DATE_ATOM));
+        $to = rawurlencode((new \DateTimeImmutable('+1 day'))->format(\DATE_ATOM));
+
+        $this->getJson("{$base}?from={$from}&to={$to}", $this->token);
+        self::assertSame(200, $this->statusCode());
+
+        $this->getJson("{$base}?from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z", $this->token);
+        self::assertSame(422, $this->statusCode());
+
+        $this->getJson("{$base}?from=2026-10-01T00:00:00Z&to=2026-12-01T00:00:00Z", $this->token);
+        self::assertSame(422, $this->statusCode());
+
+        $this->getJson("{$base}?from=2026-12-01T00:00:00Z", $this->token);
+        self::assertSame(422, $this->statusCode());
+    }
 }

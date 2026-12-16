@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { Feeding, Side } from '../../api/types'
 import { useBaby } from '../../baby/BabyContext'
-import { ChevronDown, ChevronUp } from '../../components/Icons'
-import { Button, ErrorNote, Field, Input, Sheet, Spinner } from '../../components/ui'
+import { Button, Card, ErrorNote, Field, Input, Sheet, Spinner } from '../../components/ui'
 import { clock, fromLocalInput, time, toLocalInput } from '../../lib/format'
 import FeedingForm from './FeedingForm'
 import FeedingHistory from './FeedingHistory'
+import FeedingWeek from './FeedingWeek'
 import { useFeedingTimer } from './useFeedingTimer'
 
 function SideButton({
@@ -25,38 +25,39 @@ function SideButton({
   onTap: () => void
 }) {
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-2">
       <button
         onClick={onTap}
         disabled={disabled}
         aria-pressed={active}
         aria-label={side === 'L' ? 'Links' : 'Rechts'}
-        className={`relative flex h-28 w-28 items-center justify-center rounded-full border-[5px] border-emerald-400 text-6xl font-bold transition-all active:scale-95 ${
-          active ? 'bg-emerald-400 text-white shadow-lg shadow-emerald-400/30' : 'bg-transparent text-emerald-500'
+        className={`relative flex h-28 w-28 items-center justify-center rounded-full text-5xl font-bold transition-all active:scale-95 ${
+          active
+            ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+            : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 hover:bg-emerald-100'
         }`}
       >
         {side}
-        {active && <span className="absolute inset-0 animate-ping rounded-full border-2 border-emerald-300 opacity-40" />}
+        {active && <span className="absolute inset-0 animate-ping rounded-full ring-2 ring-emerald-400 opacity-30" />}
         {suggested && (
           <span className="absolute -top-2 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-600 shadow-sm ring-1 ring-emerald-100">
             Als Nächstes
           </span>
         )}
       </button>
-      <span className="tabular text-3xl font-semibold text-emerald-500">{clock(seconds)}</span>
+      <span className={`tabular text-lg font-semibold ${active ? 'text-slate-800' : 'text-slate-500'}`}>{clock(seconds)}</span>
     </div>
   )
 }
 
 /**
- * Stillen, as in the screenshots: tap L or R to start, the active side filled and counting, tap
- * the other side to switch or the same side to pause; Zurücksetzen and Stop below, and a green bar
- * with the start time (Bearbeiten) that opens the list of all feedings.
+ * Stillen: tap L or R to start, the active side filled and counting, tap the other side to switch
+ * or the same side to pause; Stop and Zurücksetzen below. Then the week at a glance and every
+ * entry, as the other pages list theirs.
  */
 export default function BreastfeedingTab() {
   const baby = useBaby()
   const [history, setHistory] = useState<Feeding[] | null>(null)
-  const [showHistory, setShowHistory] = useState(false)
   const [manual, setManual] = useState(false)
   const [editingStart, setEditingStart] = useState(false)
 
@@ -79,18 +80,21 @@ export default function BreastfeedingTab() {
   const suggested: Side | null = running ? null : lastSide === 'L' ? 'R' : lastSide === 'R' ? 'L' : null
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-3xl bg-emerald-50 px-4 py-8 ring-1 ring-emerald-100">
-        {running ? (
-          <div className="mb-8 text-center">
-            <p className="tabular text-5xl font-semibold text-emerald-500">{clock(timer.left + timer.right)}</p>
-            <p className="mt-3 text-xl font-medium text-emerald-500">{running.activeSide ? 'Mahlzeit-Dauer' : 'Pausiert'}</p>
-          </div>
-        ) : (
-          <p className="mx-auto mb-10 max-w-xs text-center text-2xl font-semibold leading-snug text-emerald-500">
-            Tippe auf L oder R, um den Timer zu starten
-          </p>
-        )}
+    <div className="space-y-4">
+      <Card className="px-4 py-6">
+        <div className="mb-6 text-center">
+          {running ? (
+            <>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{running.activeSide ? 'Stillt gerade' : 'Pausiert'}</p>
+              <p className="tabular mt-1 text-5xl font-bold text-slate-800">{clock(timer.left + timer.right)}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Stillen</p>
+              <p className="mt-1 text-lg font-semibold text-slate-700">Tippe auf L oder R, um zu starten</p>
+            </>
+          )}
+        </div>
 
         <div className="flex justify-center gap-10">
           {(['L', 'R'] as Side[]).map((side) => (
@@ -106,43 +110,41 @@ export default function BreastfeedingTab() {
           ))}
         </div>
 
-        <div className="mt-8 flex justify-center">
-          <Button onClick={() => setManual(true)} className="w-full max-w-xs uppercase">
-            Manuell hinzufügen
-          </Button>
-        </div>
-      </div>
+        {running ? (
+          <>
+            <div className="mt-6 flex items-center justify-between gap-3 text-sm">
+              <span className="text-slate-500">Angefangen um {time(running.startedAt)}</span>
+              <button onClick={() => setEditingStart(true)} className="font-semibold text-emerald-600">
+                Uhrzeit ändern
+              </button>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Button variant="danger" disabled={timer.busy} onClick={() => confirm('Timer zurücksetzen? Die laufende Mahlzeit wird verworfen.') && timer.reset()}>
+                Zurücksetzen
+              </Button>
+              <Button disabled={timer.busy} onClick={() => timer.stop()}>
+                Stop
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="mt-6 flex items-center justify-between gap-3 text-sm">
+            <span className="text-slate-500">Schon vorbei?</span>
+            <button onClick={() => setManual(true)} className="font-semibold text-emerald-600">
+              Manuell hinzufügen
+            </button>
+          </div>
+        )}
+      </Card>
 
       <ErrorNote message={timer.error} />
 
-      {running && (
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="danger" disabled={timer.busy} className="uppercase" onClick={() => confirm('Timer zurücksetzen? Die laufende Mahlzeit wird verworfen.') && timer.reset()}>
-            Zurücksetzen
-          </Button>
-          <Button variant="danger" disabled={timer.busy} className="uppercase" onClick={() => timer.stop()}>
-            Stop
-          </Button>
-        </div>
-      )}
+      <section>
+        <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-400">Übersicht</h2>
+        <FeedingWeek babyId={baby.id} running={running} version={history} />
+      </section>
 
-      <div className="overflow-hidden rounded-3xl bg-emerald-500 text-white shadow-sm shadow-emerald-500/20">
-        {running ? (
-          <div className="px-4 pt-6 text-center">
-            <p className="text-2xl font-bold">Um {time(running.startedAt)} angefangen</p>
-            <button onClick={() => setEditingStart(true)} className="mt-3 rounded-xl bg-white px-8 py-2.5 text-sm font-bold uppercase tracking-wide text-emerald-600 hover:bg-emerald-50">
-              Bearbeiten
-            </button>
-          </div>
-        ) : (
-          <p className="px-4 pt-6 text-center text-2xl font-bold">Übersicht</p>
-        )}
-        <button onClick={() => setShowHistory((s) => !s)} className="flex w-full justify-center py-3" aria-expanded={showHistory} aria-label="Alle Einträge">
-          {showHistory ? <ChevronUp className="h-6 w-6" /> : <ChevronDown className="h-6 w-6" />}
-        </button>
-      </div>
-
-      {showHistory && <FeedingHistory babyId={baby.id} feedings={history} onChanged={loadHistory} />}
+      <FeedingHistory babyId={baby.id} feedings={history} onChanged={loadHistory} />
 
       {manual && <FeedingForm babyId={baby.id} onClose={() => setManual(false)} onSaved={loadHistory} />}
       {editingStart && running && (

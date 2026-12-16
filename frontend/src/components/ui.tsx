@@ -21,8 +21,18 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
   )
 }
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-emerald-900/5 ${className}`}>{children}</div>
+const tones = {
+  plain: 'bg-white ring-emerald-900/5',
+  soft: 'bg-emerald-50 ring-emerald-100',
+  accent: 'bg-emerald-500 text-white ring-emerald-500',
+}
+
+/**
+ * The background is a tone, not a class to pass in: two `bg-` classes on one element are decided by
+ * their order in the stylesheet, not in the attribute, so an override can silently lose.
+ */
+export function Card({ children, className = '', tone = 'plain' }: { children: ReactNode; className?: string; tone?: keyof typeof tones }) {
+  return <div className={`rounded-2xl p-4 shadow-sm ring-1 ${tones[tone]} ${className}`}>{children}</div>
 }
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {

@@ -98,6 +98,20 @@ final class Input
      */
     public function dateTime(string $key, string $label, \DateTimeImmutable $now): \DateTimeImmutable
     {
+        $dateTime = $this->instant($key, $label);
+        if ($dateTime > $now->modify('+1 minute')) {
+            throw new InvalidInput(sprintf('%s liegt in der Zukunft.', $label));
+        }
+
+        return $dateTime;
+    }
+
+    /**
+     * Like dateTime(), but any instant: for the bounds of a range to read, which may well end ahead
+     * of now.
+     */
+    public function instant(string $key, string $label): \DateTimeImmutable
+    {
         $value = $this->data[$key] ?? null;
         if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/', $value)) {
             throw new InvalidInput(sprintf('%s ist kein gültiger Zeitpunkt.', $label));
@@ -107,14 +121,10 @@ final class Input
         } catch (\Exception) {
             throw new InvalidInput(sprintf('%s ist kein gültiger Zeitpunkt.', $label));
         }
+
         // Whole seconds: that is what the column stores, and a fraction would make "not in the
         // future" depend on milliseconds.
-        $dateTime = $dateTime->setTime((int) $dateTime->format('H'), (int) $dateTime->format('i'), (int) $dateTime->format('s'));
-        if ($dateTime > $now->modify('+1 minute')) {
-            throw new InvalidInput(sprintf('%s liegt in der Zukunft.', $label));
-        }
-
-        return $dateTime;
+        return $dateTime->setTime((int) $dateTime->format('H'), (int) $dateTime->format('i'), (int) $dateTime->format('s'));
     }
 
     /** A calendar date, YYYY-MM-DD, with no time and no zone. */

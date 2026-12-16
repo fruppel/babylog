@@ -50,6 +50,32 @@ class FeedingRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }
 
+    /**
+     * Finished ones that overlap [$from, $to), oldest first — a feeding across midnight belongs to
+     * both days it touches.
+     *
+     * @return list<Feeding>
+     */
+    public function between(Baby $baby, ?string $type, \DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $qb = $this->createQueryBuilder('f')
+            ->where('f.baby = :baby')
+            ->andWhere('f.endedAt IS NOT NULL')
+            ->andWhere('f.startedAt < :to')
+            ->andWhere('f.endedAt > :from')
+            ->setParameter('baby', $baby)
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->orderBy('f.startedAt', 'ASC')
+            ->addOrderBy('f.id', 'ASC');
+
+        if ($type !== null) {
+            $qb->andWhere('f.type = :type')->setParameter('type', $type);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
     public function lastOf(Baby $baby, ?string $type = null): ?Feeding
     {
         return $this->latestOf($baby, $type, 1)[0] ?? null;

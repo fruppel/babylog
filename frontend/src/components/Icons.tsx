@@ -73,6 +73,22 @@ export function ChevronUp({ className = 'h-5 w-5' }: Props) {
   )
 }
 
+export function ChevronLeft({ className = 'h-5 w-5' }: Props) {
+  return (
+    <svg {...base} className={className} aria-hidden>
+      <path d="m15 6-6 6 6 6" />
+    </svg>
+  )
+}
+
+export function ChevronRight({ className = 'h-5 w-5' }: Props) {
+  return (
+    <svg {...base} className={className} aria-hidden>
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  )
+}
+
 export function PlusIcon({ className = 'h-5 w-5' }: Props) {
   return (
     <svg {...base} className={className} aria-hidden>

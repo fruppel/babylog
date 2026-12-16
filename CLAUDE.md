@@ -69,7 +69,9 @@ API writes ISO 8601 with `+00:00` and takes any offset; `Input::dateTime()` refu
 **API conventions.** Bodies are read through `App\Api\Input` (German messages, 422 via
 `InvalidInput`); responses are built in `App\Api\Payload` only. `JsonErrorSubscriber` turns every
 HTTP exception under `/api/` into `{ "error": "…" }`. On PATCH, a missing field is kept and `null`
-clears it.
+clears it. `GET …/feedings` lists the latest 200, or with `from`/`to` (at most 35 days) every
+finished feeding overlapping that range — the week chart on the Stillen tab asks for its seven local
+days that way.
 
 ## Auth
 
@@ -100,7 +102,9 @@ before each test and gets tokens through the real login endpoint.
 ## Frontend
 
 German UI, mobile first (`max-w-lg`, bottom tab bar, bottom sheets), light mint page with emerald
-for what can be tapped; rose only for reset/delete. Two spaces, no semicolons (Vite template
+for what can be tapped; rose only for reset/delete. A `Card`'s background is its `tone`, never a
+`bg-` class passed in: two background classes are decided by stylesheet order, which is how the
+home screen's running-feeding tile once rendered white on white. Two spaces, no semicolons (Vite template
 style). Screens: Übersicht (summary), Mahlzeit (tabs; Stillen = timer + "Alle Einträge"), Windel,
 Gewicht (chart + list), Mehr (babies, caregivers, account). Without a baby every route sends you to
 "Mehr" to add one. The selected baby is remembered per device (`localStorage`).

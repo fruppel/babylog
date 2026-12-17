@@ -1,0 +1,45 @@
+name: Nightly rebuild
+
+# Production falls behind main in two ways that start no workflow run: a Dependabot auto-merge
+# pushes as github-actions[bot], and the floating base tag (dunglas/frankenphp:php8.4-trixie) moves with every upstream
+# patch release. Once a night this checks both and dispatches deploy.yml only when one of them
+# changed — a workflow_dispatch is the one event GITHUB_TOKEN is allowed to start. The logic lives in
+# .github/scripts/nightly-rebuild.mjs.
+#
+# The minute is staggered per app so that a base image release does not redeploy every app on the
+# server at the same moment.
+
+on:
+  schedule:
+    - cron: '45 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  packages: read
+
+jobs:
+  rebuild:
+    name: Rebuild if stale
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Dispatch deploy.yml if stale
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { default: nightlyRebuild } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/nightly-rebuild.mjs`);
+            await nightlyRebuild({ github, context, core, exec }, {
+                workflow: 'deploy.yml',
+                image: 'ghcr.io/fruppel/babylog:main',
+                dockerfile: 'docker/backend.prod.Dockerfile',
+            });

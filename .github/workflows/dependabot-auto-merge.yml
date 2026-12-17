@@ -1,0 +1,33 @@
+name: Dependabot auto-merge
+
+# CI is the review signal for a dependency bump, not a human reading the diff, so minor and patch
+# updates merge themselves once the checks required on main have passed. Majors are left open on
+# purpose. The lock file conflicts go with them: a PR that lands in minutes never sits around long
+# enough for the next batch to collide with it.
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    name: Auto-merge
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      # An allow-list, not "anything but major": update-type comes back empty when the action cannot
+      # parse the PR, and a negated condition would merge exactly those. On a grouped PR it is the
+      # highest bump in the group, so one major holds the whole batch back.
+      - name: Enable auto-merge
+        if: contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.metadata.outputs.update-type)
+        run: gh pr merge --auto --merge "${{ github.event.pull_request.html_url }}"
+        env:
+          # GITHUB_TOKEN merges as github-actions[bot], and a push by that token starts no workflow
+          # run — main moves but deploy.yml never fires. nightly-rebuild.yml notices and deploys the
+          # same night, which keeps this free of a PAT and keeps anyone's email off the merge commit.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

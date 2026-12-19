@@ -46,7 +46,9 @@ counts include both), `Feeding`. `createdBy` is `SET NULL` on account deletion.
 **Baby settings beyond name and birth date are optional.** `birthWeight` (grams) is what the weight
 page measures "% zur Geburt" against. `vitaminDFrom`: from that day on the home screen asks once a
 day; a `VitaminDDose` per tick, at most one since the browser's local midnight (409 with the
-existing one otherwise), undoable.
+existing one otherwise), undoable. The
+card shows the seven days before today and opens the log of the last 90; days without a dose are
+worked out in the browser, whose days they are.
 
 **Feeding has a `type`; only `breast` exists.** Abpumpen, Flasche and Beikost are tabs that say
 "Kommt bald". They should become further types of `Feeding`, listed and summed alongside, not new

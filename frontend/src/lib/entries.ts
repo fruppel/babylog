@@ -1,5 +1,5 @@
-import type { Baby } from '../api/types'
-import { todayDate } from './format'
+import type { Baby, VitaminDDose } from '../api/types'
+import { todayDate, toLocalInput } from './format'
 
 export const DIAPER_KINDS = [
   { label: 'Nass', wet: true, dirty: false, emoji: '💧' },
@@ -31,4 +31,19 @@ export function parseGrams(input: string): number | null {
 /** Only once the baby's start day has come; without a start day, never. */
 export function vitaminDDue(baby: Baby): boolean {
   return baby.vitaminDFrom !== null && baby.vitaminDFrom <= todayDate()
+}
+
+/**
+ * The last `count` local days, today first, each with its dose or null. Days before the start day
+ * are left out, so they do not look missed — unless a dose was given on one.
+ */
+export function vitaminDDays(baby: Baby, doses: VitaminDDose[], count: number) {
+  const dateOf = (date: Date) => toLocalInput(date).slice(0, 10)
+  const byDate = new Map(doses.map((d) => [dateOf(new Date(d.givenAt)), d]))
+  const now = new Date()
+  return Array.from({ length: count }, (_, i) => {
+    // Noon, so a clock change never moves it to the neighbouring day.
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 12)
+    return { date, isToday: i === 0, dose: byDate.get(dateOf(date)) ?? null }
+  }).filter(({ date, dose }) => dose !== null || (baby.vitaminDFrom !== null && baby.vitaminDFrom <= dateOf(date)))
 }

@@ -16,13 +16,21 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-/** Ticking off the daily vitamin D, and undoing a tick made by mistake. */
+/** Ticking off the daily vitamin D, looking back at earlier days, and undoing a tick made by mistake. */
 final class VitaminDController extends ApiController
 {
     public function __construct(
         private readonly VitaminDDoseRepository $doses,
         private readonly EntityManagerInterface $em,
     ) {
+    }
+
+    #[Route('/api/babies/{id}/vitamin-d', name: 'vitamin_d_list', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function list(#[CurrentUser] User $user, int $id): JsonResponse
+    {
+        $baby = $this->babyOf($user, $id);
+
+        return $this->json(['doses' => array_map(Payload::vitaminD(...), $this->doses->latestOf($baby, 200))]);
     }
 
     /**

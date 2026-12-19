@@ -19,6 +19,19 @@ class VitaminDDoseRepository extends ServiceEntityRepository
         parent::__construct($registry, VitaminDDose::class);
     }
 
+    /** @return list<VitaminDDose> newest first */
+    public function latestOf(Baby $baby, int $limit): array
+    {
+        return $this->createQueryBuilder('d')
+            ->where('d.baby = :baby')
+            ->setParameter('baby', $baby)
+            ->orderBy('d.givenAt', 'DESC')
+            ->addOrderBy('d.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
     /** The dose given from $since on — the browser's local midnight — if there is one. */
     public function givenSince(Baby $baby, \DateTimeImmutable $since): ?VitaminDDose
     {

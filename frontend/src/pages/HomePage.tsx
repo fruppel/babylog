@@ -174,7 +174,7 @@ export default function HomePage() {
         )}
         {vitaminDDue(summary.baby) && (
           <div className="mt-3">
-            <VitaminDCard babyId={baby.id} dose={summary.vitaminD} onChanged={load} />
+            <VitaminDCard baby={summary.baby} dose={summary.vitaminD} onChanged={load} />
           </div>
         )}
       </section>

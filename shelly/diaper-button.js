@@ -17,10 +17,10 @@ const CONFIG = {
     mac: "",
     // What buttons 1-4 log, in the order the remote reports them.
     buttons: [
+        { wet: false, dirty: false },  // Trocken
         { wet: true, dirty: false },   // Nass
         { wet: false, dirty: true },   // Voll
-        { wet: true, dirty: true },    // Beides
-        { wet: false, dirty: false }   // Trocken
+        { wet: true, dirty: true }     // Beides
     ],
     retries: 3,
     retryDelayMs: 5000
@@ -29,6 +29,8 @@ const CONFIG = {
 const BTHOME_UUID = "fcd2";
 const OBJECT_PACKET_ID = 0x00;
 const OBJECT_BUTTON = 0x3a;
+// The RC Button 4 sends 0xfe as the button goes down and 1 once it knows the press was single;
+// only the latter counts.
 const PRESS_SINGLE = 1;
 
 // Value size in bytes of the BTHome objects a Shelly BLU device may send, or 0 for an id not

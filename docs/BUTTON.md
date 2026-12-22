@@ -6,10 +6,10 @@ phone. The remote sends its presses over Bluetooth (BTHome v2); a mains-powered 
 
 | Button | Logs |
 |---|---|
-| 1 | Nass (wet) |
-| 2 | Voll (dirty) |
-| 3 | Beides (both) |
-| 4 | Trocken (dry) |
+| 1 | Trocken (dry) |
+| 2 | Nass (wet) |
+| 3 | Voll (dirty) |
+| 4 | Beides (both) |
 
 Only single presses count; double and long presses are ignored. The mapping is `CONFIG.buttons` in
 the script.

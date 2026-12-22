@@ -9,23 +9,25 @@ use Symfony\Component\Routing\RouterInterface;
 
 /**
  * Asks the router which routes exist under /api and checks each one against an exact list of the
- * three that may answer without a token.
+ * few that may answer without a user's token.
  *
  * Driven by the router rather than written per endpoint, because the defect it guards against is an
  * omission: a new controller whose path the access rules do not cover is reachable by anyone, and
  * nobody writes a test for the endpoint they forgot. This one covers routes that do not exist yet.
- * A fourth public route has to be added to the list below deliberately — that is the point.
+ * Another public route has to be added to the list below deliberately — that is the point.
  */
 final class RouteProtectionTest extends ApiTestCase
 {
     /**
      * Registration and login must work without a token, or nobody could ever obtain one.
-     * /api/health is what CI and the deploy ask whether the app is up.
+     * /api/health is what CI and the deploy ask whether the app is up. The button route takes a
+     * ButtonToken, which ButtonController checks itself (ButtonTest covers refusing without one).
      */
     private const PUBLIC_ROUTES = [
         'POST /api/auth/register',
         'POST /api/auth/login',
         'GET /api/health',
+        'POST /api/button/diapers',
     ];
 
     /** The body ApiEntryPoint sends. Its presence is what proves the firewall answered. */

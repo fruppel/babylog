@@ -49,4 +49,22 @@ class DiaperChangeRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /** The newest change of this kind since $since, if any: what a second press of a button repeats. */
+    public function sameKindSince(Baby $baby, bool $wet, bool $dirty, \DateTimeImmutable $since): ?DiaperChange
+    {
+        return $this->createQueryBuilder('e')
+            ->where('e.baby = :baby')
+            ->andWhere('e.wet = :wet')
+            ->andWhere('e.dirty = :dirty')
+            ->andWhere('e.changedAt >= :since')
+            ->setParameter('baby', $baby)
+            ->setParameter('wet', $wet)
+            ->setParameter('dirty', $dirty)
+            ->setParameter('since', $since)
+            ->orderBy('e.changedAt', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
 }

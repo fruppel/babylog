@@ -25,7 +25,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 abstract class ApiTestCase extends WebTestCase
 {
     /** Children first, so the foreign keys never object. */
-    private const TABLES = ['api_token', 'feeding', 'diaper_change', 'weight_entry', 'baby_caregiver', 'imported_record', 'vitamin_d_dose', 'baby', 'app_user'];
+    private const TABLES = ['api_token', 'button_token', 'feeding', 'diaper_change', 'weight_entry', 'baby_caregiver', 'imported_record', 'vitamin_d_dose', 'baby', 'app_user'];
 
     protected KernelBrowser $client;
     protected EntityManagerInterface $em;

@@ -89,9 +89,17 @@ from its last use and the browser keeps it in `localStorage`; without it, **12 h
 `sessionStorage`, gone with the tab. Sliding writes at most once a day (remembered) or once an hour
 (session); expired rows of an account are deleted on its next sign-in. Addresses are stored and
 matched lower-case. Public routes: `POST /api/auth/register`, `POST /api/auth/login`,
-`GET /api/health` — `RouteProtectionTest` holds the same list, asks the router for every `/api`
+`GET /api/health`, `POST /api/button/diapers` (own token, below) — `RouteProtectionTest` holds the same list, asks the router for every `/api`
 route and fails if anything else answers anonymously, or if an admin route answers a non-admin.
 Admins see counts, never anyone's entries.
+
+**A hardware button has its own token.** `ButtonToken` belongs to one baby and the caregiver who
+created it, can only `POST /api/button/diapers` (header `Authorization: Button <token>`, checked in
+`ButtonController`, not by the firewall), never expires, and stops working when its creator leaves
+the baby. A change of the same kind within 60 s is answered with the existing one, so a repeated
+press is not a second diaper. Issued and revoked from the console only (`app:button:create`,
+`app:button:list`, `app:button:revoke`). The Shelly script that calls it is `shelly/diaper-button.js`;
+setup in `docs/BUTTON.md`.
 
 ## Testing
 

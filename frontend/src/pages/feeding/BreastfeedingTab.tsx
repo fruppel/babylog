@@ -76,8 +76,12 @@ export default function BreastfeedingTab() {
 
   if (timer.loading) return <Spinner />
 
-  const lastSide = history?.[0]?.lastSide
-  const suggested: Side | null = running ? null : lastSide === 'L' ? 'R' : lastSide === 'R' ? 'L' : null
+  const suggested = running ? null : timer.nextSide
+  // An entry added, corrected or deleted can change which side is next.
+  const onEntriesChanged = () => {
+    loadHistory()
+    timer.refresh()
+  }
 
   return (
     <div className="space-y-4">
@@ -144,9 +148,9 @@ export default function BreastfeedingTab() {
         <FeedingWeek babyId={baby.id} running={running} version={history} />
       </section>
 
-      <FeedingHistory babyId={baby.id} feedings={history} onChanged={loadHistory} />
+      <FeedingHistory babyId={baby.id} feedings={history} onChanged={onEntriesChanged} />
 
-      {manual && <FeedingForm babyId={baby.id} onClose={() => setManual(false)} onSaved={loadHistory} />}
+      {manual && <FeedingForm babyId={baby.id} onClose={() => setManual(false)} onSaved={onEntriesChanged} />}
       {editingStart && running && (
         <StartSheet startedAt={running.startedAt} onClose={() => setEditingStart(false)} onSave={(iso) => timer.moveStart(iso)} />
       )}

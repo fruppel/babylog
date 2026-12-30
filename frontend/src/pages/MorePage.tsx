@@ -19,6 +19,7 @@ function BabyForm({ baby, onClose }: { baby?: Baby; onClose: () => void }) {
   const [birthWeight, setBirthWeight] = useState(baby?.birthWeight ? String(baby.birthWeight) : '')
   const [vitaminD, setVitaminD] = useState(baby?.vitaminDFrom != null)
   const [vitaminDFrom, setVitaminDFrom] = useState(baby?.vitaminDFrom ?? todayDate())
+  const [pumpingSetsNextSide, setPumpingSetsNextSide] = useState(baby?.pumpingSetsNextSide ?? false)
   const [error, setError] = useState<string | null>(null)
 
   async function run(request: () => Promise<Baby | void>) {
@@ -39,7 +40,7 @@ function BabyForm({ baby, onClose }: { baby?: Baby; onClose: () => void }) {
       setError('Das Geburtsgewicht ist keine Zahl, die ich verstehe – z. B. 3070 oder 3,07.')
       return
     }
-    const body = { name, birthDate, sex: sex || null, birthWeight: weight, vitaminDFrom: vitaminD ? vitaminDFrom : null }
+    const body = { name, birthDate, sex: sex || null, birthWeight: weight, vitaminDFrom: vitaminD ? vitaminDFrom : null, pumpingSetsNextSide }
     run(() => (baby ? api.patch<Baby>(`/babies/${baby.id}`, body) : api.post<Baby>('/babies', body)))
   }
 
@@ -78,6 +79,10 @@ function BabyForm({ baby, onClose }: { baby?: Baby; onClose: () => void }) {
             </Field>
           )}
         </div>
+        <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-700">
+          <input type="checkbox" checked={pumpingSetsNextSide} onChange={(e) => setPumpingSetsNextSide(e.target.checked)} className="h-5 w-5 rounded accent-emerald-500" />
+          Nächste Seite auch nach Abpumpen wechseln
+        </label>
         <div className="flex gap-3 pt-2">
           {baby && (
             <Button

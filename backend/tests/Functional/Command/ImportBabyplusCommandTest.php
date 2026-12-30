@@ -100,6 +100,19 @@ final class ImportBabyplusCommandTest extends ApiTestCase
         self::assertCount(2, $this->feedingsOf($baby));
     }
 
+    public function testABottleGivenDuringABreastfeedingDoesNotKeepItOut(): void
+    {
+        $user = $this->createUser();
+        $baby = $this->createBaby($user);
+        $this->em->persist(Feeding::bottle($baby, new \DateTimeImmutable('2026-12-03 05:20:00'), 60, Feeding::MILK_FORMULA, $user));
+        $this->em->flush();
+
+        $tester = $this->import($this->export(), ['--baby' => (string) $baby->getId()]);
+
+        self::assertStringContainsString('0 overlapping', $this->display($tester));
+        self::assertCount(3, $this->feedingsOf($baby));
+    }
+
     public function testItCanCreateTheExportsBaby(): void
     {
         $user = $this->createUser();

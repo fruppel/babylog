@@ -1,6 +1,6 @@
 # 🍼 Babylog
 
-Ein Baby-Tracker für Eltern: Stillen mit Timer pro Seite, Windeln, Gewicht — für beide Elternteile
+Ein Baby-Tracker für Eltern: Stillen mit Timer pro Seite, Flasche, Windeln, Gewicht — für beide Elternteile
 auf dem eigenen Handy, synchron.
 
 Symfony 8.1 API + zwei React/Vite/Tailwind-Apps (App und Admin) + MariaDB 11.4, komplett in Docker.
@@ -33,7 +33,10 @@ make console ARGS='app:user:promote du@example.com'
   bestehenden Kontos) — beide sehen und erfassen alles.
 - **Stillen**: Timer pro Brust (L/R tippen startet, wechselt, pausiert), Zurücksetzen, Stop,
   Startzeit nachträglich korrigieren, manuell nachtragen, Liste aller Einträge mit Filter, Vorschlag
-  für die nächste Seite. Abpumpen, Flasche und Beikost folgen.
+  für die nächste Seite.
+- **Flasche**: Menge in ml und Muttermilch oder Pulvermilch, Uhrzeit anpassbar, Tagesmenge.
+- **Abpumpen**: Menge in ml und Seite (links, rechts, beide), Tagesmenge; zählt nicht als Mahlzeit.
+  Beikost folgt.
 - **Windel**: ein Tipp auf Nass / Voll / Beides / Trocken, Uhrzeit anpassbar, Tageszähler.
 - **Gewicht**: in Gramm oder Kilogramm eingeben, Verlaufskurve, Zu-/Abnahme je Messung.
 - **Übersicht**: letzte Mahlzeit (oder laufender Timer), letzte Windel, letztes Gewicht, heute.

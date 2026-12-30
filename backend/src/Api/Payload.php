@@ -40,6 +40,7 @@ final class Payload
             'sex' => $baby->getSex(),
             'birthWeight' => $baby->getBirthWeight(),
             'vitaminDFrom' => $baby->getVitaminDFrom()?->format('Y-m-d'),
+            'pumpingSetsNextSide' => $baby->doesPumpingSetNextSide(),
             'caregivers' => array_map(
                 static fn (User $user) => ['id' => $user->getId(), 'email' => $user->getEmail()],
                 $baby->getCaregivers(),
@@ -93,6 +94,8 @@ final class Payload
             'activeSide' => $feeding->getActiveSide(),
             'lastSide' => $feeding->getLastSide(),
             'sides' => $feeding->sidesUsed($now),
+            'amountMl' => $feeding->getAmountMl(),
+            'milk' => $feeding->getMilk(),
             'note' => $feeding->getNote(),
             'createdBy' => $feeding->getCreatedBy()?->getEmail(),
         ];

@@ -16,7 +16,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * (`baby_growth`). Everything else in the export has no counterpart here yet and is left alone.
  *
  * Idempotent per baby: each entry's `pk` is recorded in ImportedRecord and skipped next time. A
- * feeding that overlaps one already in Babylog is skipped too — that is the same feeding, logged in
+ * feeding that overlaps a breastfeeding already in Babylog is skipped too — that is the same feeding, logged in
  * both apps while switching over.
  */
 final class BabyplusImporter
@@ -169,9 +169,11 @@ final class BabyplusImporter
             ->select('COUNT(f.id)')
             ->from(Feeding::class, 'f')
             ->where('f.baby = :baby')
+            ->andWhere('f.type = :type')
             ->andWhere('f.startedAt < :end')
             ->andWhere('f.endedAt IS NULL OR f.endedAt > :start')
             ->setParameter('baby', $baby)
+            ->setParameter('type', Feeding::TYPE_BREAST)
             ->setParameter('start', $startedAt)
             ->setParameter('end', $endedAt)
             ->getQuery()

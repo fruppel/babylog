@@ -46,7 +46,8 @@ final class AdminController extends AbstractController
         return $this->json([
             'users' => $count(User::class),
             'babies' => $count(Baby::class),
-            'feedings' => $count(Feeding::class),
+            // Shown as "Mahlzeiten", which pumping is not.
+            'feedings' => $this->em->getRepository(Feeding::class)->count(['type' => Feeding::MEALS]),
             'diapers' => $count(DiaperChange::class),
             'weights' => $count(WeightEntry::class),
             'newUsers7d' => (int) $this->em->createQuery('SELECT COUNT(u.id) FROM App\Entity\User u WHERE u.createdAt >= :since')
@@ -96,7 +97,11 @@ final class AdminController extends AbstractController
     {
         $counts = [];
         foreach ([Feeding::class => 'feedings', DiaperChange::class => 'diapers', WeightEntry::class => 'weights'] as $class => $key) {
-            $rows = $this->em->createQuery(sprintf('SELECT IDENTITY(e.baby) AS baby, COUNT(e.id) AS n FROM %s e GROUP BY e.baby', $class))->getArrayResult();
+            $qb = $this->em->createQueryBuilder()->select('IDENTITY(e.baby) AS baby', 'COUNT(e.id) AS n')->from($class, 'e')->groupBy('e.baby');
+            if ($class === Feeding::class) {
+                $qb->where('e.type IN (:meals)')->setParameter('meals', Feeding::MEALS);
+            }
+            $rows = $qb->getQuery()->getArrayResult();
             foreach ($rows as $row) {
                 $counts[(int) $row['baby']][$key] = (int) $row['n'];
             }

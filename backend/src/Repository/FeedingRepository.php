@@ -52,7 +52,7 @@ class FeedingRepository extends ServiceEntityRepository
 
     /**
      * Finished ones that overlap [$from, $to), oldest first — a feeding across midnight belongs to
-     * both days it touches.
+     * both days it touches. Bottles and pumping have no length, so one at exactly $from needs its own condition.
      *
      * @return list<Feeding>
      */
@@ -62,7 +62,7 @@ class FeedingRepository extends ServiceEntityRepository
             ->where('f.baby = :baby')
             ->andWhere('f.endedAt IS NOT NULL')
             ->andWhere('f.startedAt < :to')
-            ->andWhere('f.endedAt > :from')
+            ->andWhere('f.endedAt > :from OR f.startedAt >= :from')
             ->setParameter('baby', $baby)
             ->setParameter('from', $from)
             ->setParameter('to', $to)
@@ -81,7 +81,52 @@ class FeedingRepository extends ServiceEntityRepository
         return $this->latestOf($baby, $type, 1)[0] ?? null;
     }
 
-    /** @return list<Feeding> finished ones started from $since on, newest first */
+    /**
+     * The side to offer first: the other one than the baby was last fed on. With the baby's
+     * pumpingSetsNextSide, pumping one side counts the same: the other has had the longest to fill
+     * up. Pumping both sides says nothing about which, so the entry before it still decides.
+     */
+    public function nextSideOf(Baby $baby): ?string
+    {
+        $qb = $this->createQueryBuilder('f')
+            ->where('f.baby = :baby')
+            ->setParameter('baby', $baby)
+            ->setParameter('breast', Feeding::TYPE_BREAST)
+            ->orderBy('f.startedAt', 'DESC')
+            ->addOrderBy('f.id', 'DESC')
+            ->setMaxResults(1);
+
+        if ($baby->doesPumpingSetNextSide()) {
+            $qb->andWhere('f.type = :breast OR f.pumpedSides IN (:oneSide)')->setParameter('oneSide', Feeding::SIDES);
+        } else {
+            $qb->andWhere('f.type = :breast');
+        }
+        $last = $qb->getQuery()->getOneOrNullResult();
+
+        return match ($last?->getPumpedSides() ?? $last?->getLastSide()) {
+            Feeding::LEFT => Feeding::RIGHT,
+            Feeding::RIGHT => Feeding::LEFT,
+            default => null,
+        };
+    }
+
+    /** The last time the baby ate, whichever way; pumping is not eating. */
+    public function lastMealOf(Baby $baby): ?Feeding
+    {
+        return $this->createQueryBuilder('f')
+            ->where('f.baby = :baby')
+            ->andWhere('f.endedAt IS NOT NULL')
+            ->andWhere('f.type IN (:meals)')
+            ->setParameter('baby', $baby)
+            ->setParameter('meals', Feeding::MEALS)
+            ->orderBy('f.startedAt', 'DESC')
+            ->addOrderBy('f.id', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /** @return list<Feeding> finished ones of every type started from $since on, newest first */
     public function since(Baby $baby, \DateTimeImmutable $since): array
     {
         return $this->createQueryBuilder('f')

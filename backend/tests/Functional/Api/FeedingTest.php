@@ -152,7 +152,7 @@ final class FeedingTest extends ApiTestCase
         $this->postJson($url, ['type' => 'breast', 'startedAt' => (new \DateTimeImmutable('+1 day'))->format(\DATE_ATOM), 'leftSeconds' => 60], $this->token);
         self::assertSame(422, $this->statusCode());
 
-        $this->postJson($url, ['type' => 'bottle', 'startedAt' => '2026-12-01T19:55:00Z', 'leftSeconds' => 60], $this->token);
+        $this->postJson($url, ['type' => 'solids', 'startedAt' => '2026-12-01T19:55:00Z', 'leftSeconds' => 60], $this->token);
         self::assertSame(422, $this->statusCode());
     }
 

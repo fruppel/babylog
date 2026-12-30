@@ -14,10 +14,12 @@ interface Received {
  * The server's seconds are as of its own clock; the browser adds the time since the answer
  * arrived. A phone whose clock is off therefore still shows the right duration. It asks again
  * every 15 seconds and whenever the app comes back to the foreground, so a timer started on the
- * other parent's phone appears here too.
+ * other parent's phone appears here too — as does the side to offer next, which the server works out
+ * from the feedings and, if the baby is set up so, pumping.
  */
 export function useFeedingTimer(babyId: number, onChange: () => void) {
   const [state, setState] = useState<Received>(() => ({ feeding: null, at: Date.now() }))
+  const [nextSide, setNextSide] = useState<Side | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,8 +29,9 @@ export function useFeedingTimer(babyId: number, onChange: () => void) {
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api.get<{ feeding: Feeding | null }>(`/babies/${babyId}/feedings/current`)
+      const data = await api.get<{ feeding: Feeding | null; nextSide: Side | null }>(`/babies/${babyId}/feedings/current`)
       receive(data.feeding)
+      setNextSide(data.nextSide)
     } catch {
       // A missed poll is not worth a message; the next one will try again.
     } finally {
@@ -69,6 +72,8 @@ export function useFeedingTimer(babyId: number, onChange: () => void) {
       try {
         const feeding = await request()
         receive(feeding?.running ? feeding : null)
+        // Stopped or reset: the suggestion shows again, and may be another one now.
+        if (!feeding?.running) await refresh()
         if (finished) onChange()
       } catch (e) {
         if (e instanceof ApiError && e.status === 409 && e.body.feeding) {
@@ -103,5 +108,5 @@ export function useFeedingTimer(babyId: number, onChange: () => void) {
   const moveStart = (startedAt: string) =>
     running && act(() => api.patch<Feeding>(`/feedings/${running.id}`, { startedAt }))
 
-  return { running, loading, busy, error, left, right, tap, stop, reset, moveStart }
+  return { running, nextSide, refresh, loading, busy, error, left, right, tap, stop, reset, moveStart }
 }

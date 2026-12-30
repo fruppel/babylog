@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Api;
 
 use App\Entity\Baby;
+use App\Entity\User;
 use App\Entity\VitaminDDose;
 use App\Tests\Functional\ApiTestCase;
 
@@ -80,6 +81,25 @@ final class VitaminDTest extends ApiTestCase
         self::assertSame($sorted, $times);
     }
 
+    public function testTheTimeCanBeCorrectedAfterwards(): void
+    {
+        $dose = new VitaminDDose($this->baby, new \DateTimeImmutable('2026-12-02 18:00:00'), $this->em->getReference(User::class, $this->baby->getCaregivers()[0]->getId()));
+        $this->em->persist($dose);
+        $this->em->flush();
+        $url = "/api/vitamin-d/{$dose->getId()}";
+
+        $this->send('PATCH', $url, ['givenAt' => '2026-12-02T08:15:00+01:00'], $this->token);
+        self::assertSame(200, $this->statusCode());
+        self::assertSame('2026-12-02T07:15:00+00:00', $this->decode()['givenAt']);
+        self::assertSame('user@example.com', $this->decode()['createdBy']);
+
+        $this->send('PATCH', $url, ['givenAt' => (new \DateTimeImmutable('+1 hour'))->format(\DATE_ATOM)], $this->token);
+        self::assertSame(422, $this->statusCode());
+        $this->send('PATCH', $url, [], $this->token);
+        self::assertSame(422, $this->statusCode());
+        self::assertSame('2026-12-02 07:15:00', $this->reload($dose)->getGivenAt()->format('Y-m-d H:i:s'));
+    }
+
     public function testATickCanBeUndone(): void
     {
         $this->postJson("/api/babies/{$this->baby->getId()}/vitamin-d", ['since' => $this->midnight], $this->token);
@@ -101,6 +121,9 @@ final class VitaminDTest extends ApiTestCase
         self::assertSame(404, $this->statusCode());
 
         $this->getJson("/api/babies/{$this->baby->getId()}/vitamin-d", $stranger);
+        self::assertSame(404, $this->statusCode());
+
+        $this->send('PATCH', "/api/vitamin-d/{$id}", ['givenAt' => '2026-12-02T08:15:00Z'], $stranger);
         self::assertSame(404, $this->statusCode());
 
         $this->send('DELETE', "/api/vitamin-d/{$id}", null, $stranger);

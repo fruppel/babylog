@@ -46,7 +46,8 @@ counts include both), `Feeding`. `createdBy` is `SET NULL` on account deletion.
 **Baby settings beyond name and birth date are optional.** `birthWeight` (grams) is what the weight
 page measures "% zur Geburt" against. `vitaminDFrom`: from that day on the home screen asks once a
 day; a `VitaminDDose` per tick, at most one since the browser's local midnight (409 with the
-existing one otherwise), undoable. The
+existing one otherwise), undoable. Its time can be corrected afterwards, its day not: the browser
+offers only the time, so no day gets two. The
 card shows the seven days before today and opens the log of the last 90; days without a dose are
 worked out in the browser, whose days they are. `pumpingSetsNextSide` (off by default): see
 `nextSide` below.

@@ -54,6 +54,13 @@ class VitaminDDose
         return $this->givenAt;
     }
 
+    public function setGivenAt(\DateTimeImmutable $givenAt): static
+    {
+        $this->givenAt = $givenAt;
+
+        return $this;
+    }
+
     public function getCreatedBy(): ?User
     {
         return $this->createdBy;

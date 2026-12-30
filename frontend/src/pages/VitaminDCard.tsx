@@ -7,13 +7,14 @@ import { Button, Card } from '../components/ui'
 import { time, todayStartIso } from '../lib/format'
 import { vitaminDDays } from '../lib/entries'
 import VitaminDLog from './VitaminDLog'
+import VitaminDTimeSheet from './VitaminDTimeSheet'
 
 const weekday = new Intl.DateTimeFormat('de-DE', { weekday: 'short' })
 
 /**
  * Today's vitamin D: one tap when given, and who gave it when for the other parent. Both phones
  * tapping at once get a 409 from the second; reloading then shows the first one's tick. Below it the
- * seven days before, which open the whole log.
+ * seven days before, which open the whole log. Tapping a time, here or in the log, corrects it.
  */
 export default function VitaminDCard({ baby, dose, onChanged }: { baby: Baby; dose: VitaminDDose | null; onChanged: () => Promise<void> }) {
   const { user } = useAuth()
@@ -22,9 +23,14 @@ export default function VitaminDCard({ baby, dose, onChanged }: { baby: Baby; do
 
   const [doses, setDoses] = useState<VitaminDDose[] | null>(null)
   const [logOpen, setLogOpen] = useState(false)
+  // Shown in place of the log, which is back once this closes.
+  const [editing, setEditing] = useState<VitaminDDose | null>(null)
+  const [version, setVersion] = useState(0)
 
-  // Also when today's dose changes: ticked or undone, here or on the other phone, or a new day.
+  // Also when today's dose changes: ticked, corrected or undone, here or on the other phone, or a
+  // new day. `version` covers a correction to an earlier day.
   const doseId = dose?.id
+  const givenAt = dose?.givenAt
   useEffect(() => {
     let stale = false
     api
@@ -34,7 +40,7 @@ export default function VitaminDCard({ baby, dose, onChanged }: { baby: Baby; do
     return () => {
       stale = true
     }
-  }, [baby.id, doseId])
+  }, [baby.id, doseId, givenAt, version])
 
   async function act(request: () => Promise<unknown>) {
     setBusy(true)
@@ -63,7 +69,10 @@ export default function VitaminDCard({ baby, dose, onChanged }: { baby: Baby; do
           <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Vitamin D</p>
           {dose ? (
             <p className="font-semibold text-slate-700">
-              ✓ Um {time(dose.givenAt)}
+              ✓ Um{' '}
+              <button onClick={() => setEditing(dose)} aria-label="Uhrzeit ändern" className="tabular text-emerald-600 underline decoration-emerald-500/40 underline-offset-4">
+                {time(dose.givenAt)}
+              </button>
               {by && <span className="font-normal text-slate-500"> von {by}</span>}
             </p>
           ) : (
@@ -92,7 +101,17 @@ export default function VitaminDCard({ baby, dose, onChanged }: { baby: Baby; do
           ))}
         </button>
       )}
-      {logOpen && doses && <VitaminDLog baby={baby} doses={doses} onClose={() => setLogOpen(false)} />}
+      {logOpen && !editing && doses && <VitaminDLog baby={baby} doses={doses} onEdit={setEditing} onClose={() => setLogOpen(false)} />}
+      {editing && (
+        <VitaminDTimeSheet
+          dose={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setVersion((v) => v + 1)
+            onChanged().catch(() => {})
+          }}
+        />
+      )}
     </Card>
   )
 }

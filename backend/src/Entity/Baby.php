@@ -45,6 +45,13 @@ class Baby
     #[ORM\Column(name: 'vitamin_d_from', type: 'date_immutable', nullable: true)]
     private ?\DateTimeImmutable $vitaminDFrom = null;
 
+    /**
+     * Whether pumping one side makes the other one next, as breastfeeding does. Off by default:
+     * whether the pump counts is the parents' call.
+     */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $pumpingSetsNextSide = false;
+
     /** @var Collection<int, User> */
     #[ORM\ManyToMany(targetEntity: User::class)]
     #[ORM\JoinTable(name: 'baby_caregiver')]
@@ -113,6 +120,18 @@ class Baby
     public function setVitaminDFrom(?\DateTimeImmutable $vitaminDFrom): static
     {
         $this->vitaminDFrom = $vitaminDFrom;
+
+        return $this;
+    }
+
+    public function doesPumpingSetNextSide(): bool
+    {
+        return $this->pumpingSetsNextSide;
+    }
+
+    public function setPumpingSetsNextSide(bool $pumpingSetsNextSide): static
+    {
+        $this->pumpingSetsNextSide = $pumpingSetsNextSide;
 
         return $this;
     }

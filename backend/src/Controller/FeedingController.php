@@ -19,7 +19,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * Meals. The breastfeeding timer: start on a side, tap to switch or pause, stop, or reset (which
- * deletes it); plus entering one by hand, correcting and deleting finished ones.
+ * deletes it); plus entering one by hand, correcting and deleting finished ones. Bottles and
+ * pumping are only ever entered, never timed.
  *
  * One timer per baby at a time. Starting another while one runs answers 409 with the running one,
  * which is what happens when the other parent's phone started it a minute ago.
@@ -28,6 +29,12 @@ final class FeedingController extends ApiController
 {
     /** Twelve hours: longer than any feeding, short enough to catch minutes typed as seconds. */
     private const MAX_SIDE_SECONDS = 12 * 3600;
+
+    /** Twice a large bottle: anything above is a typo. */
+    private const MAX_BOTTLE_ML = 500;
+
+    /** Both sides together, after a long night. */
+    private const MAX_PUMPED_ML = 999;
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -70,13 +77,17 @@ final class FeedingController extends ApiController
         ]);
     }
 
-    /** The running feeding, or null. */
+    /** The running feeding, or null, and the side to offer next. */
     #[Route('/api/babies/{id}/feedings/current', name: 'feedings_current', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function current(#[CurrentUser] User $user, int $id): JsonResponse
     {
-        $running = $this->feedings->runningOf($this->babyOf($user, $id));
+        $baby = $this->babyOf($user, $id);
+        $running = $this->feedings->runningOf($baby);
 
-        return $this->json(['feeding' => $running === null ? null : Payload::feeding($running, $this->now())]);
+        return $this->json([
+            'feeding' => $running === null ? null : Payload::feeding($running, $this->now()),
+            'nextSide' => $this->feedings->nextSideOf($baby),
+        ]);
     }
 
     #[Route('/api/babies/{id}/feedings/start', name: 'feedings_start', methods: ['POST'], requirements: ['id' => '\d+'])]
@@ -127,7 +138,10 @@ final class FeedingController extends ApiController
         });
     }
 
-    /** "Manuell hinzufügen": a finished breastfeeding, with its start and the minutes per side. */
+    /**
+     * A finished feeding: a breastfeeding entered by hand ("Manuell hinzufügen") with the time per
+     * side, a bottle with its amount and milk, or pumping with its amount and sides.
+     */
     #[Route('/api/babies/{id}/feedings', name: 'feedings_create', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function create(#[CurrentUser] User $user, int $id, Request $request): JsonResponse
     {
@@ -135,16 +149,22 @@ final class FeedingController extends ApiController
         $input = Input::of($request);
         $now = $this->now();
 
-        $input->oneOf('type', 'Die Art', Feeding::TYPES);
-        [$left, $right] = $this->durations($input);
-        $feeding = Feeding::manualBreast(
-            $baby,
-            $input->dateTime('startedAt', 'Der Beginn', $now),
-            $left,
-            $right,
-            $this->lastSide($input),
-            $user,
-        );
+        $type = $input->oneOf('type', 'Die Art', Feeding::TYPES);
+        if ($type === Feeding::TYPE_BOTTLE) {
+            $feeding = Feeding::bottle($baby, $this->momentOrNow($input, $now), $this->amountMl($input, self::MAX_BOTTLE_ML), $this->milk($input), $user);
+        } elseif ($type === Feeding::TYPE_PUMPING) {
+            $feeding = Feeding::pumping($baby, $this->momentOrNow($input, $now), $this->amountMl($input, self::MAX_PUMPED_ML), $this->pumpedSides($input), $user);
+        } else {
+            [$left, $right] = $this->durations($input);
+            $feeding = Feeding::manualBreast(
+                $baby,
+                $input->dateTime('startedAt', 'Der Beginn', $now),
+                $left,
+                $right,
+                $this->lastSide($input),
+                $user,
+            );
+        }
         $feeding->setNote($input->optionalString('note', 'Die Notiz'));
 
         $this->em->persist($feeding);
@@ -155,7 +175,8 @@ final class FeedingController extends ApiController
 
     /**
      * Corrects a feeding. Running: only its start ("Bearbeiten" on "Um 20:11 angefangen") and the
-     * note. Finished: start, the seconds per side and the note.
+     * note. Finished: start, the seconds per side and the note. A bottle: time, amount, milk, note.
+     * Pumping: time, amount, sides, note.
      */
     #[Route('/api/feedings/{id}', name: 'feedings_update', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function update(#[CurrentUser] User $user, int $id, Request $request): JsonResponse
@@ -167,6 +188,26 @@ final class FeedingController extends ApiController
         return $this->apply($feeding, $now, function () use ($feeding, $input, $now) {
             if ($input->has('note')) {
                 $feeding->setNote($input->optionalString('note', 'Die Notiz'));
+            }
+
+            if ($feeding->getType() === Feeding::TYPE_BOTTLE) {
+                $feeding->correctBottle(
+                    $input->has('startedAt') ? $input->dateTime('startedAt', 'Der Zeitpunkt', $now) : $feeding->getStartedAt(),
+                    $input->has('amountMl') ? $this->amountMl($input, self::MAX_BOTTLE_ML) : (int) $feeding->getAmountMl(),
+                    $input->has('milk') ? $this->milk($input) : (string) $feeding->getMilk(),
+                );
+
+                return;
+            }
+
+            if ($feeding->getType() === Feeding::TYPE_PUMPING) {
+                $feeding->correctPumping(
+                    $input->has('startedAt') ? $input->dateTime('startedAt', 'Der Zeitpunkt', $now) : $feeding->getStartedAt(),
+                    $input->has('amountMl') ? $this->amountMl($input, self::MAX_PUMPED_ML) : (int) $feeding->getAmountMl(),
+                    $input->has('sides') ? $this->pumpedSides($input) : $feeding->sidesUsed($now),
+                );
+
+                return;
             }
 
             if ($feeding->isRunning()) {
@@ -231,6 +272,27 @@ final class FeedingController extends ApiController
         }
 
         return [$left, $right];
+    }
+
+    /** Without a time it is now, by the server's clock, as with a diaper. */
+    private function momentOrNow(Input $input, \DateTimeImmutable $now): \DateTimeImmutable
+    {
+        return $input->has('startedAt') ? $input->dateTime('startedAt', 'Der Zeitpunkt', $now) : $now;
+    }
+
+    private function amountMl(Input $input, int $max): int
+    {
+        return $input->int('amountMl', 'Die Menge', 1, $max);
+    }
+
+    private function pumpedSides(Input $input): string
+    {
+        return $input->oneOf('sides', 'Die Seite', Feeding::PUMPED_SIDES);
+    }
+
+    private function milk(Input $input): string
+    {
+        return $input->oneOf('milk', 'Die Milch', Feeding::MILKS);
     }
 
     private function seconds(Input $input, string $key, string $label): int

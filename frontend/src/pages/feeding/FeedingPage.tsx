@@ -1,16 +1,18 @@
 import { useState } from 'react'
+import AmountTab from './AmountTab'
+import { BOTTLE, PUMPING } from './amountKinds'
 import BreastfeedingTab from './BreastfeedingTab'
 
 const TABS = [
   { key: 'breast', label: 'Stillen', ready: true },
-  { key: 'pumping', label: 'Abpumpen', ready: false },
-  { key: 'bottle', label: 'Flasche', ready: false },
+  { key: 'pumping', label: 'Abpumpen', ready: true },
+  { key: 'bottle', label: 'Flasche', ready: true },
   { key: 'solids', label: 'Beikost', ready: false },
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
 
-/** Mahlzeit: one tab per kind of feeding. Only Stillen exists yet; the others say so. */
+/** Mahlzeit: one tab per kind of feeding. Beikost does not exist yet and says so. */
 export default function FeedingPage() {
   const [tab, setTab] = useState<TabKey>('breast')
 
@@ -34,6 +36,10 @@ export default function FeedingPage() {
 
       {tab === 'breast' ? (
         <BreastfeedingTab />
+      ) : tab === 'bottle' ? (
+        <AmountTab key="bottle" kind={BOTTLE} />
+      ) : tab === 'pumping' ? (
+        <AmountTab key="pumping" kind={PUMPING} />
       ) : (
         <div className="rounded-2xl bg-emerald-50/70 px-6 py-16 text-center">
           <p className="text-lg font-semibold text-emerald-700">Kommt bald</p>

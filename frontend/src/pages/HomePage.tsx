@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import type { Summary } from '../api/types'
+import type { Feeding, Summary } from '../api/types'
 import { useBaby } from '../baby/BabyContext'
 import { BottleIcon, DiaperIcon, ScaleIcon } from '../components/Icons'
 import { Card, Spinner } from '../components/ui'
-import { ago, clock, day, kilograms, minutes, time, todayStartIso } from '../lib/format'
-import { diaperLabel, vitaminDDue } from '../lib/entries'
+import { ago, clock, day, kilograms, millilitres, minutes, time, todayStartIso } from '../lib/format'
+import { diaperLabel, milkLabel, vitaminDDue } from '../lib/entries'
 import VitaminDCard from './VitaminDCard'
 
 function count(n: number) {
   return { value: String(n), unit: '' }
+}
+
+function volume(ml: number) {
+  return { value: ml.toLocaleString('de-DE'), unit: 'ml' }
 }
 
 /**
@@ -21,6 +25,11 @@ function duration(seconds: number) {
   const total = Math.round(seconds / 60)
   if (total < 60) return { value: String(total), unit: 'Min.' }
   return { value: `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`, unit: 'Std.' }
+}
+
+/** "LR · 12 Min." or "Pulvermilch · 120 ml". */
+function feedingDetails(f: Feeding): string {
+  return f.type === 'bottle' ? `${milkLabel(f.milk)} · ${millilitres(f.amountMl ?? 0)}` : `${f.sides || '–'} · ${minutes(f.totalSeconds)}`
 }
 
 /** Übersicht: when the baby last ate and on which side, the last diaper, the last weight, today's counts. */
@@ -61,6 +70,17 @@ export default function HomePage() {
   const { runningFeeding: running, lastFeeding, lastDiaper, lastWeight } = summary
   const runningSeconds = running ? running.totalSeconds + (running.activeSide ? Math.max(0, Math.floor((now - loadedAt) / 1000)) : 0) : 0
 
+  // Bottle and pumping only once there was one today: without, the row is the one for breastfeeding.
+  const { bottleMl } = summary.feedings
+  const { pumpedMl } = summary
+  const tiles = [
+    { label: 'Mahlzeiten', ...count(summary.feedings.count) },
+    { label: 'Stillzeit', ...duration(summary.feedings.totalSeconds) },
+    ...(bottleMl > 0 ? [{ label: 'Flasche', ...volume(bottleMl) }] : []),
+    ...(pumpedMl > 0 ? [{ label: 'Abgepumpt', ...volume(pumpedMl) }] : []),
+    { label: 'Windeln', ...count(summary.diapers.count) },
+  ]
+
   return (
     <div className="space-y-4">
       <Link to="/feeding" className="block">
@@ -84,7 +104,7 @@ export default function HomePage() {
                 <>
                   <p className="text-xl font-bold text-slate-800">{ago(lastFeeding.endedAt ?? lastFeeding.startedAt, now)}</p>
                   <p className="text-sm text-slate-500">
-                    {time(lastFeeding.startedAt)} · {lastFeeding.sides || '–'} · {minutes(lastFeeding.totalSeconds)}
+                    {time(lastFeeding.startedAt)} · {feedingDetails(lastFeeding)}
                   </p>
                 </>
               ) : (
@@ -152,12 +172,8 @@ export default function HomePage() {
 
       <section>
         <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-400">Heute</h2>
-        <div className="grid grid-cols-3 gap-3 text-center">
-          {[
-            { label: 'Mahlzeiten', ...count(summary.feedings.count) },
-            { label: 'Stillzeit', ...duration(summary.feedings.totalSeconds) },
-            { label: 'Windeln', ...count(summary.diapers.count) },
-          ].map(({ label, value, unit }) => (
+        <div className={`grid gap-3 text-center ${tiles.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {tiles.map(({ label, value, unit }) => (
             <Card key={label} className="px-2 py-4">
               <p className="tabular whitespace-nowrap text-2xl font-bold leading-none text-emerald-600">
                 {value}

@@ -51,6 +51,9 @@ final class BabyController extends ApiController
         $baby->setSex($this->sex($input));
         $baby->setBirthWeight($this->birthWeight($input));
         $baby->setVitaminDFrom($this->vitaminDFrom($input));
+        if ($input->has('pumpingSetsNextSide')) {
+            $baby->setPumpingSetsNextSide($this->pumpingSetsNextSide($input));
+        }
 
         $this->em->persist($baby);
         $this->em->flush();
@@ -84,6 +87,9 @@ final class BabyController extends ApiController
         }
         if ($input->has('vitaminDFrom')) {
             $baby->setVitaminDFrom($this->vitaminDFrom($input));
+        }
+        if ($input->has('pumpingSetsNextSide')) {
+            $baby->setPumpingSetsNextSide($this->pumpingSetsNextSide($input));
         }
         $this->em->flush();
 
@@ -157,11 +163,12 @@ final class BabyController extends ApiController
             : $now->modify('-24 hours');
 
         $running = $this->feedings->runningOf($baby);
-        $lastFeeding = $this->feedings->lastOf($baby);
-        $lastBreast = $this->feedings->lastOf($baby, Feeding::TYPE_BREAST);
+        $lastFeeding = $this->feedings->lastMealOf($baby);
         $lastDiaper = $this->diapers->lastOf($baby);
         $lastWeight = $this->weights->lastOf($baby);
-        $feedings = $this->feedings->since($baby, $since);
+        $entries = $this->feedings->since($baby, $since);
+        $feedings = array_filter($entries, static fn (Feeding $f) => $f->isMeal());
+        $pumped = array_filter($entries, static fn (Feeding $f) => $f->getType() === Feeding::TYPE_PUMPING);
         $diapers = $this->diapers->since($baby, $since);
         $vitaminD = $this->vitaminD->givenSince($baby, $since);
 
@@ -169,7 +176,7 @@ final class BabyController extends ApiController
             'baby' => Payload::baby($baby),
             'runningFeeding' => $running === null ? null : Payload::feeding($running, $now),
             'lastFeeding' => $lastFeeding === null ? null : Payload::feeding($lastFeeding, $now),
-            'nextSide' => self::nextSide($running?->getLastSide() ?? $lastBreast?->getLastSide()),
+            'nextSide' => $this->feedings->nextSideOf($baby),
             'lastDiaper' => $lastDiaper === null ? null : Payload::diaper($lastDiaper),
             'lastWeight' => $lastWeight === null ? null : Payload::weight($lastWeight),
             'since' => Payload::time($since),
@@ -177,23 +184,15 @@ final class BabyController extends ApiController
             'feedings' => [
                 'count' => count($feedings),
                 'totalSeconds' => array_sum(array_map(static fn (Feeding $f) => $f->totalSeconds($now), $feedings)),
+                'bottleMl' => array_sum(array_map(static fn (Feeding $f) => $f->getAmountMl() ?? 0, $feedings)),
             ],
+            'pumpedMl' => array_sum(array_map(static fn (Feeding $f) => $f->getAmountMl() ?? 0, $pumped)),
             'diapers' => [
                 'count' => count($diapers),
                 'wet' => count(array_filter($diapers, static fn (DiaperChange $d) => $d->isWet())),
                 'dirty' => count(array_filter($diapers, static fn (DiaperChange $d) => $d->isDirty())),
             ],
         ]);
-    }
-
-    /** The side to offer first: the other one than last time. */
-    public static function nextSide(?string $lastSide): ?string
-    {
-        return match ($lastSide) {
-            Feeding::LEFT => Feeding::RIGHT,
-            Feeding::RIGHT => Feeding::LEFT,
-            default => null,
-        };
     }
 
     private function birthDate(Input $input): \DateTimeImmutable
@@ -217,6 +216,11 @@ final class BabyController extends ApiController
     private function vitaminDFrom(Input $input): ?\DateTimeImmutable
     {
         return $input->isEmpty('vitaminDFrom') ? null : $input->date('vitaminDFrom', 'Vitamin D ab');
+    }
+
+    private function pumpingSetsNextSide(Input $input): bool
+    {
+        return $input->bool('pumpingSetsNextSide', 'Abpumpen für die nächste Seite');
     }
 
     /** Optional: absent, null or empty means unknown. */

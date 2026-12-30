@@ -1,7 +1,7 @@
 # Babylog — CLAUDE.md
 
 A baby tracker: babies with their caregivers, weighings, diaper changes and feedings (breastfeeding
-with a per-side timer so far). Symfony 8.1 API + React 19/Vite/TypeScript/Tailwind frontend + admin
+with a per-side timer, bottles) and pumping. Symfony 8.1 API + React 19/Vite/TypeScript/Tailwind frontend + admin
 frontend + MariaDB 11.4, fully Dockerized. PHP never runs on the host. Built after culivo (React,
 two SPAs, bearer tokens, registration) with ferrum's port scheme and `/api/health`.
 
@@ -46,13 +46,32 @@ counts include both), `Feeding`. `createdBy` is `SET NULL` on account deletion.
 **Baby settings beyond name and birth date are optional.** `birthWeight` (grams) is what the weight
 page measures "% zur Geburt" against. `vitaminDFrom`: from that day on the home screen asks once a
 day; a `VitaminDDose` per tick, at most one since the browser's local midnight (409 with the
-existing one otherwise), undoable. The
+existing one otherwise), undoable. Its time can be corrected afterwards, its day not: the browser
+offers only the time, so no day gets two. The
 card shows the seven days before today and opens the log of the last 90; days without a dose are
-worked out in the browser, whose days they are.
+worked out in the browser, whose days they are. `pumpingSetsNextSide` (off by default): see
+`nextSide` below.
 
-**Feeding has a `type`; only `breast` exists.** Abpumpen, Flasche and Beikost are tabs that say
-"Kommt bald". They should become further types of `Feeding`, listed and summed alongside, not new
-tables. Add the type to `Feeding::TYPES` and give it its own fields/factory.
+**Feeding has a `type`: `breast`, `bottle` or `pumping`.** Beikost is a tab that says "Kommt bald".
+It should become a further type of `Feeding`, listed and summed alongside, not a new table. Add the
+type to `Feeding::TYPES` — and to `Feeding::MEALS`, as the baby eats — and give it its own
+fields/factory.
+
+**Pumping is not a meal**, though it is a `Feeding` row: `amountMl` (1–999) and `pumpedSides`
+(`L`/`R`/`LR`, `sides` in the API), at one moment like a bottle. The baby ate nothing, so
+`lastFeeding`, the meal counts and the admin's "Mahlzeiten" go by `Feeding::MEALS` and leave it out;
+the summary has `pumpedMl` beside them.
+
+**`nextSide` is the side not breastfed on last** (`FeedingRepository::nextSideOf()`, used by the
+summary and `…/feedings/current`, so the home screen and the Stillen tab agree). Only with the baby's
+`pumpingSetsNextSide` does pumping one side count like feeding on it; pumping both never changes the
+suggestion, nor does a bottle.
+
+**A bottle is a moment, not a duration**: `amountMl` (int, 1–500) and `milk` (`breast_milk` /
+`formula`), `endedAt = startedAt`, never running — so it can be logged while the breastfeeding timer
+runs. `startedAt` left out means now by the server's clock. The tab starts from the last bottle's
+amount and milk. The Baby+ import checks
+overlaps against breastfeedings only.
 
 **The breastfeeding timer lives on the server**, so it survives reloads and both parents' phones
 show the same one. A running feeding has `endedAt = null`; at most one side is active
@@ -127,7 +146,7 @@ never `bg-white`.
 light tints as dark ones — so components carry no `dark:` classes. Keep to the colours defined
 there; one outside them (a new hue, a hex value in an SVG) will not follow. `index.html` sets the
 class before the first paint, `src/lib/theme.ts` keeps it in step with the system. Two spaces, no semicolons (Vite template
-style). Screens: Übersicht (summary), Mahlzeit (tabs; Stillen = timer + "Alle Einträge"), Windel,
+style). Screens: Übersicht (summary), Mahlzeit (tabs; Stillen = timer + "Alle Einträge", Flasche and Abpumpen = amount + list, both `AmountTab` with an `AmountKind`), Windel,
 Gewicht (chart + list), Mehr (babies, caregivers, account). Without a baby every route sends you to
 "Mehr" to add one. The selected baby is remembered per device (`localStorage`).
 

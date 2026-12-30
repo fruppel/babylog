@@ -150,7 +150,7 @@ final class BabyTest extends ApiTestCase
         self::assertSame(200, $this->statusCode());
         $summary = $this->decode();
         self::assertSame(Feeding::RIGHT, $summary['nextSide']);
-        self::assertSame(['count' => 1, 'totalSeconds' => 600], $summary['feedings']);
+        self::assertSame(['count' => 1, 'totalSeconds' => 600, 'bottleMl' => 0], $summary['feedings']);
         self::assertSame(['count' => 2, 'wet' => 2, 'dirty' => 1], $summary['diapers']);
         self::assertSame(3870, $summary['lastWeight']['grams']);
         self::assertNull($summary['runningFeeding']);

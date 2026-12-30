@@ -16,7 +16,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-/** Ticking off the daily vitamin D, looking back at earlier days, and undoing a tick made by mistake. */
+/**
+ * Ticking off the daily vitamin D, looking back at earlier days, correcting when it was given, and
+ * undoing a tick made by mistake.
+ */
 final class VitaminDController extends ApiController
 {
     public function __construct(
@@ -55,6 +58,20 @@ final class VitaminDController extends ApiController
         $this->em->flush();
 
         return $this->json(Payload::vitaminD($dose), Response::HTTP_CREATED);
+    }
+
+    /**
+     * Corrects when a dose was given, for a tick made later than the dose. The browser offers only
+     * the time and keeps the day, which only it knows, so a day never ends up with two doses.
+     */
+    #[Route('/api/vitamin-d/{id}', name: 'vitamin_d_update', methods: ['PATCH'], requirements: ['id' => '\d+'])]
+    public function update(#[CurrentUser] User $user, int $id, Request $request): JsonResponse
+    {
+        $dose = $this->entryOf($user, $this->doses->find($id), 'Eintrag');
+        $dose->setGivenAt(Input::of($request)->dateTime('givenAt', 'Die Uhrzeit', $this->now()));
+        $this->em->flush();
+
+        return $this->json(Payload::vitaminD($dose));
     }
 
     #[Route('/api/vitamin-d/{id}', name: 'vitamin_d_undo', methods: ['DELETE'], requirements: ['id' => '\d+'])]

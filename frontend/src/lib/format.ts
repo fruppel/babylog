@@ -86,6 +86,11 @@ export function grams(value: number): string {
   return `${value.toLocaleString('de-DE')} g`
 }
 
+/** 1120 → "1.120 ml" */
+export function millilitres(value: number): string {
+  return `${value.toLocaleString('de-DE')} ml`
+}
+
 /** 4120 → "4,12 kg" */
 export function kilograms(value: number): string {
   return `${(value / 1000).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} kg`

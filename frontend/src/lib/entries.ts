@@ -1,4 +1,4 @@
-import type { Baby, VitaminDDose } from '../api/types'
+import type { Baby, Milk, VitaminDDose } from '../api/types'
 import { todayDate, toLocalInput } from './format'
 
 export const DIAPER_KINDS = [
@@ -14,6 +14,28 @@ export function diaperLabel(d: { wet: boolean; dirty: boolean }): string {
 
 export function diaperEmoji(d: { wet: boolean; dirty: boolean }): string {
   return DIAPER_KINDS.find((k) => k.wet === d.wet && k.dirty === d.dirty)!.emoji
+}
+
+export const MILKS: { value: Milk; label: string }[] = [
+  { value: 'breast_milk', label: 'Muttermilch' },
+  { value: 'formula', label: 'Pulvermilch' },
+]
+
+export function milkLabel(milk: Milk | null): string {
+  return MILKS.find((m) => m.value === milk)?.label ?? '–'
+}
+
+export const PUMPED_SIDES = [
+  { value: 'L', label: 'Links' },
+  { value: 'LR', label: 'Beide' },
+  { value: 'R', label: 'Rechts' },
+]
+
+/** A whole number of millilitres from 1 to `max`, or null. */
+export function parseMl(input: string, max: number): number | null {
+  const s = input.trim()
+  const ml = /^\d+$/.test(s) ? Number(s) : 0
+  return ml >= 1 && ml <= max ? ml : null
 }
 
 /**
